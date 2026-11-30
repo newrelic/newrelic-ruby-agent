@@ -233,11 +233,10 @@ module Format
   end
 
   def format_description(value)
-    if value[:deprecated]
-      "<DNT>**DEPRECATED**</DNT> #{value[:description]}"
-    else
-      value[:description]
-    end
+    description = value[:description]
+    description = "<DNT>**DEPRECATED**</DNT> #{description}" if value[:deprecated]
+    # MDX renders a Callout inside the paragraph above it unless a blank line separates them.
+    description.gsub("\n<Callout", "\n\n<Callout")
   end
 
   def format_env_var(key)
