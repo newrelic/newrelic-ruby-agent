@@ -30,6 +30,10 @@
 
   The agent no longer polls New Relic for agent commands once a minute. It now receives them with its regular data harvest, which removes one request per agent per minute. [PR#3715](https://github.com/newrelic/newrelic-ruby-agent/pull/3715)
 
+- **Bugfix: Stop shipping Claude Code files in the published gem**
+
+  Versions 10.7.0 through 10.9.1 of the gem included the repository's `.claude/` directory and `CLAUDE.md`. These development-only files are now excluded from the gem. Thank you to [@ceritium](https://github.com/ceritium) for reporting this issue. [Issue#3734](https://github.com/newrelic/newrelic-ruby-agent/issues/3734)
+
 - **Bugfix: Detect Puma as the dispatcher under rails server**
 
   The agent previously detected Puma only when the app was started with the `puma` executable, so apps started with `rails server` logged `No known dispatcher detected.` and connected from the Puma master process. The agent now also detects Puma when its Rack handler is loaded. As with the `puma` executable, it waits to start until each Puma process handles its first request, which avoids an extra connection from the master in clustered mode. Apps started with `rackup` load the agent before Puma, so Puma still can't be detected there. Set `NEW_RELIC_DISPATCHER=puma` to get the same behavior. [PR#3706](https://github.com/newrelic/newrelic-ruby-agent/pull/3706)
@@ -41,6 +45,10 @@
 - **Bugfix: Record response headers sent with lowercase names on Rack 3**
 
   Rack 3 requires lowercase response header names, and responses that use a plain Hash for headers (such as Rails 7.2+ error pages) were missing the `response.headers.contentType` and `response.headers.contentLength` attributes. Browser monitoring also missed these headers when deciding whether to inject the JavaScript agent and when updating `content-length`. The agent now recognizes both the standard (`Content-Type`) and lowercase (`content-type`) spellings of these header names. [PR#3714](https://github.com/newrelic/newrelic-ruby-agent/pull/3714)
+
+- **Bugfix: Use the correct AWS partition in ARNs**
+
+  The `cloud.resource_id` attribute for DynamoDB, Kinesis, Firehose, and Lambda calls now uses the partition for the client's region, such as `aws-us-gov` for GovCloud or `aws-cn` for China, instead of always using `aws`. Lambda function names that are already full ARNs are now reported as-is instead of being wrapped in a second ARN. [PR#3730](https://github.com/newrelic/newrelic-ruby-agent/pull/3730)
 
 - **Bugfix: Stop forked processes from re-sending their parent's buffered data**
 
