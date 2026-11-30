@@ -4,7 +4,7 @@
 
 require 'erb'
 require 'fileutils'
-require_relative '../../new_relic/agent/configuration/default_source'
+require_relative '../../../new_relic/agent/configuration/default_source'
 
 module Format
   extend self

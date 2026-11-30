@@ -2,7 +2,7 @@
 # See https://github.com/newrelic/newrelic-ruby-agent/blob/main/LICENSE for complete details.
 # frozen_string_literal: true
 
-require_relative 'helpers/format'
+require_relative 'helpers/config_docs/format'
 
 namespace :newrelic do
   namespace :config do

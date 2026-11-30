@@ -4,7 +4,7 @@
 
 require 'tmpdir'
 require_relative '../../test_helper'
-require_relative '../../../lib/tasks/helpers/format'
+require_relative '../../../lib/tasks/helpers/config_docs/format'
 
 class ConfigDocsTest < Minitest::Test
   EXPECTED_SETTINGS_SLUGS = %w[
@@ -44,7 +44,7 @@ class ConfigDocsTest < Minitest::Test
 
     assert_empty unassigned, "Every config section must be assigned to a docs page.\n" \
       "Unassigned: #{unassigned.inspect}\n" \
-      'Add each one to the page it belongs on in lib/tasks/helpers/format.rb.'
+      'Add each one to the page it belongs on in lib/tasks/helpers/config_docs/format.rb.'
   end
 
   def test_section_descriptions_and_name_overrides_match_real_sections
