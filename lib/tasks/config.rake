@@ -6,14 +6,16 @@ require_relative 'helpers/format'
 
 namespace :newrelic do
   namespace :config do
-    desc 'Write every public configuration setting into ruby-agent-configuration.mdx'
-    task :docs => [] do
-      Format.write_text_file
-    end
-
-    desc 'Write the configuration pages for the docs website into config-docs/'
-    task :docs_pages => [] do
-      Format.write_docs_pages
+    desc 'Write every public configuration setting: [text] (default) into ruby-agent-configuration.mdx, [html] into the docs website pages in config-docs/'
+    task :docs, [:format] => [] do |t, args|
+      format = args[:format] || 'text'
+      if format == 'text'
+        Format.write_text_file
+      elsif format == 'html'
+        Format.write_docs_pages
+      else
+        raise ArgumentError, "Unknown format '#{format}'. Use text or html."
+      end
     end
 
     desc 'Generate the Fleet Control JSON Schema for agent configuration'

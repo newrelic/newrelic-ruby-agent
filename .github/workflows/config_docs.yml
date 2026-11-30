@@ -30,7 +30,7 @@ jobs:
     - run: bundle install
 
     - name: Generate config doc
-      run: bundle exec rake newrelic:config:docs_pages
+      run: bundle exec rake newrelic:config:docs[html]
 
     - name: Check if config doc has changed
       id: check_changes
