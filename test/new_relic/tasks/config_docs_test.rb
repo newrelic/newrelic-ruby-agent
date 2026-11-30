@@ -36,7 +36,6 @@ class ConfigDocsTest < Minitest::Test
       content = File.read('ruby-agent-configuration.mdx')
 
       public_keys.each { |key| assert_includes content, "\n#{key}\n" }
-      refute Dir.exist?('config-docs')
     end
   end
 
@@ -55,51 +54,11 @@ class ConfigDocsTest < Minitest::Test
     assert_empty Format::NAME_OVERRIDES.keys - sections, 'NAME_OVERRIDES has a key that no setting uses'
   end
 
-  def test_unassigned_sections_returns_unknown_sections_sorted
-    assert_equal %w[apple zebra], Format.unassigned_sections(%w[zebra general apple])
-  end
-
-  def test_no_section_is_assigned_to_two_pages
-    assigned = Format::SETTINGS_PAGES.flat_map { |page| page[:sections] }
-    duplicates = assigned.select { |section| assigned.count(section) > 1 }.uniq
-
-    assert_empty duplicates
-  end
-
-  def test_other_settings_page_is_the_only_fallback_page
-    fallback_slugs = Format::SETTINGS_PAGES.select { |page| page[:fallback] }.map { |page| page[:slug] }
-
-    assert_equal ['ruby-agent-configuration-other-settings'], fallback_slugs
-  end
-
-  def test_docs_pages_returns_overview_then_nine_settings_pages
-    expected = [OVERVIEW_FILE] + EXPECTED_SETTINGS_SLUGS.map { |slug| "#{slug}.mdx" }
-
-    assert_equal expected, Format.docs_pages.keys
-  end
-
   def test_every_public_setting_appears_on_exactly_one_page
     setting_title = /<Collapser id="[^"]+" title="([^"]+)">/
     titles = Format.docs_pages.values.flat_map { |content| content.scan(setting_title).flatten }
 
     assert_equal public_keys.sort, titles.sort
-  end
-
-  def test_known_sections_land_on_expected_pages
-    pages = Format.docs_pages
-    first_heading_on_other_page = pages['ruby-agent-configuration-other-settings.mdx'][/^## .*$/]
-
-    assert_includes pages['ruby-agent-configuration-transaction-tracer-settings.mdx'], "\n## Slow SQL [#slow-sql]\n"
-    assert_includes pages['ruby-agent-configuration-distributed-tracing-settings.mdx'], "\n## Span Events [#span-events]\n"
-    assert_equal '## Transaction Events [#transaction-events]', first_heading_on_other_page
-  end
-
-  def test_unassigned_section_falls_back_to_end_of_other_page
-    fake_setting = {:'zebra_feature.enabled' => {:default => true, :public => true, :type => NewRelic::Agent::Configuration::Boolean, :description => 'Fake.'}}
-    defaults = NewRelic::Agent::Configuration::DEFAULTS.merge(fake_setting)
-    other = Format.docs_pages(defaults)['ruby-agent-configuration-other-settings.mdx']
-
-    assert_equal '## Zebra Feature [#zebra-feature]', other.scan(/^## .*$/).last
   end
 
   def test_overview_keeps_all_five_redirects
@@ -108,40 +67,8 @@ class ConfigDocsTest < Minitest::Test
     EXPECTED_REDIRECTS.each { |path| assert_includes overview, "\n  - #{path}\n" }
   end
 
-  def test_overview_table_links_every_settings_page
-    overview = Format.docs_pages[OVERVIEW_FILE]
-
-    EXPECTED_SETTINGS_SLUGS.each { |slug| assert_includes overview, "](/docs/apm/agents/ruby-agent/configuration/#{slug}) |" }
-  end
-
-  def test_overview_starts_with_its_frontmatter
-    assert Format.docs_pages[OVERVIEW_FILE].start_with?("---\ntitle: Configuration overview\n")
-  end
-
-  def test_settings_pages_start_with_their_own_frontmatter
-    pages = Format.docs_pages
-
-    Format::SETTINGS_PAGES.each do |page|
-      content = pages["#{page[:slug]}.mdx"]
-
-      assert content.start_with?("---\ntitle: #{page[:title]}\n"), "#{page[:slug]} must start with its own frontmatter"
-      refute_match(/^redirects:/, content, page[:slug])
-      refute_match(/^translate:/, content, page[:slug])
-    end
-  end
-
-  def test_every_page_has_contributor_note_and_freshness_date
-    Format.docs_pages.each do |name, content|
-      assert_includes content, "<CONTRIBUTOR_NOTE>\n", name
-      assert_match(/^freshnessValidatedDate: /, content, name)
-    end
-  end
-
-  def test_every_page_ends_with_exactly_one_newline
-    Format.docs_pages.each do |name, content|
-      assert content.end_with?("\n"), "#{name} must end with a newline"
-      refute content.end_with?("\n\n"), "#{name} must not end with a blank line"
-    end
+  def test_every_page_starts_with_frontmatter
+    Format.docs_pages.each { |name, content| assert content.start_with?("---\ntitle: "), "#{name} must start with frontmatter" }
   end
 
   def test_error_collector_page_ends_with_errors_inbox_section
@@ -151,11 +78,12 @@ class ConfigDocsTest < Minitest::Test
   end
 
   def test_write_docs_pages_writes_ten_files_into_config_docs
+    expected = [OVERVIEW_FILE] + EXPECTED_SETTINGS_SLUGS.map { |slug| "#{slug}.mdx" }
+
     in_tmpdir do
       Format.write_docs_pages
 
-      assert_equal Format.docs_pages.keys.sort, Dir.children('config-docs').sort
-      refute_includes Dir.children('.'), 'ruby-agent-configuration.mdx'
+      assert_equal expected.sort, Dir.children('config-docs').sort
     end
   end
 

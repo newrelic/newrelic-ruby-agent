@@ -137,8 +137,7 @@ module Format
       intro: 'Configure miscellaneous Ruby agent settings including transaction events, audit log, autostart behavior, cloud integration, instrumentation controls, security agent, serverless mode, Sidekiq, and utilization detection.',
       table_label: 'Other settings',
       table_summary: 'Transaction events, audit log, autostart, cloud integration, Sidekiq, serverless, and more',
-      sections: %w[transaction_events audit_log autostart cloud code_level_metrics custom_attributes custom_insights_events datastore_tracer disabling elasticsearch heroku instrumentation message_tracer mongo opensearch opentelemetry process_host profiling puma rake rules security serverless_mode sidekiq strip_exception_messages stripe thread_profiler utilization],
-      fallback: true
+      sections: %w[transaction_events audit_log autostart cloud code_level_metrics custom_attributes custom_insights_events datastore_tracer disabling elasticsearch heroku instrumentation message_tracer mongo opensearch opentelemetry process_host profiling puma rake rules security serverless_mode sidekiq strip_exception_messages stripe thread_profiler utilization]
     }
   ].freeze
 
@@ -155,21 +154,21 @@ module Format
     end
   end
 
-  def docs_pages(defaults = NewRelic::Agent::Configuration::DEFAULTS)
-    settings_by_section = build_config_hash(defaults)
+  def docs_pages
+    settings_by_section = build_config_hash
     page_template = erb_template('config_page.html.erb')
     overview = render_page(erb_template('config_overview.html.erb'), pages: SETTINGS_PAGES, url_prefix: DOCS_URL_PREFIX)
     pages = {"#{OVERVIEW_SLUG}.mdx" => overview}
     SETTINGS_PAGES.each do |page|
-      sections = page_sections(page, settings_by_section)
+      sections = section_entries(page[:sections], settings_by_section)
       pages["#{page[:slug]}.mdx"] = render_page(page_template, page: page, sections: sections)
     end
     pages
   end
 
-  def build_config_hash(defaults = NewRelic::Agent::Configuration::DEFAULTS)
+  def build_config_hash
     settings_by_section = Hash.new { |hash, section| hash[section] = [] }
-    defaults.each do |key, value|
+    NewRelic::Agent::Configuration::DEFAULTS.each do |key, value|
       next unless value[:public]
 
       name = key.to_s
@@ -191,14 +190,6 @@ module Format
     first_sections = [GENERAL, 'transaction_tracer', 'error_collector', 'browser_monitoring', 'transaction_events', 'application_logging']
     other_sections = (settings_by_section.keys - first_sections).sort
     section_entries(first_sections + other_sections, settings_by_section)
-  end
-
-  def page_sections(page, settings_by_section)
-    section_names = page[:sections]
-    if page[:fallback]
-      section_names += unassigned_sections(settings_by_section.keys)
-    end
-    section_entries(section_names, settings_by_section)
   end
 
   def section_entries(section_names, settings_by_section)
