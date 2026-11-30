@@ -1,10 +1,6 @@
 name: Update Config Docs
 
 on:
-  workflow_run:
-    workflows: ["Release"]
-    types:
-      - completed
   workflow_dispatch:
 
 env:
