@@ -2,6 +2,10 @@
 
 ## dev
 
+- **Bugfix: Stop running `hostname -f` when connecting**
+
+  The agent no longer starts a `hostname -f` child process to find the fully qualified hostname it reports when connecting. It now looks the name up in-process. On Ruby 3.3 and later, the child process exiting could interrupt the main thread and cancel database queries in progress in some C extensions. With `tiny_tds`, for example, queries failed with SQL Server error 3980 or returned empty results. [PR#3748](https://github.com/newrelic/newrelic-ruby-agent/pull/3748)
+
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
 
   Setting `disable_view_partial_instrumentation` to `true` stops the agent from recording a segment and a `View/<path>/Partial` metric for each partial and collection render. Their time is still included in the template or layout that rendered them. Unlike `disable_view_instrumentation`, template and layout timings are kept. Defaults to `false`. Thank you to [@andrewfader](https://github.com/andrewfader) for this contribution. [PR#3716](https://github.com/newrelic/newrelic-ruby-agent/pull/3716)
