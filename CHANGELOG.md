@@ -2,10 +2,6 @@
 
 ## dev
 
-- **Bugfix: Stop running `hostname -f` when connecting**
-
-  The agent no longer starts a `hostname -f` child process to find the fully qualified hostname it reports when connecting. It now looks the name up in-process. On Ruby 3.3 and later, the child process exiting could interrupt the main thread and cancel database queries in progress in some C extensions. With `tiny_tds`, for example, queries failed with SQL Server error 3980 or returned empty results. [PR#3748](https://github.com/newrelic/newrelic-ruby-agent/pull/3748)
-
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
 
   Setting `disable_view_partial_instrumentation` to `true` stops the agent from recording a segment and a `View/<path>/Partial` metric for each partial and collection render. Their time is still included in the template or layout that rendered them. Unlike `disable_view_instrumentation`, template and layout timings are kept. Defaults to `false`. Thank you to [@andrewfader](https://github.com/andrewfader) for this contribution. [PR#3716](https://github.com/newrelic/newrelic-ruby-agent/pull/3716)
@@ -57,6 +53,10 @@
 - **Bugfix: Stop forked processes from re-sending their parent's buffered data**
 
   A process forked without the agent's `after_fork` running in the child, such as a `Parallel` worker with `instrumentation.parallel` set to `disabled`, inherited the parent's unsent logs, metrics, and events and sent them again when it exited. The agent now empties those buffers in the child as soon as it is forked. This fix is avaliable for Ruby versions 3.1+. Thank you to [@genya0407](https://github.com/genya0407) for reporting this issue. [Issue#3718](https://github.com/newrelic/newrelic-ruby-agent/issues/3718)
+
+- **Bugfix: Stop running `hostname -f` when connecting**
+
+  The agent no longer starts a `hostname -f` child process to find the fully qualified hostname it reports when connecting. It now looks the name up in-process. On Ruby 3.3 and later, the child process exiting could interrupt the main thread and cancel database queries in progress in some C extensions. With `tiny_tds`, for example, queries failed with SQL Server error 3980 or returned empty results. [PR#3748](https://github.com/newrelic/newrelic-ruby-agent/pull/3748)
 
 ## v10.9.1
 
