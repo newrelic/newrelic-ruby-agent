@@ -2,14 +2,6 @@
 
 ## dev
 
-- **Feature: Add adaptive sampling target configuration options**
-
-  The new `distributed_tracing.sampler.adaptive_sampling_target` option sets the number of transactions the adaptive sampler marks as sampled per sampling period. It must be an integer from 1 to 120 and defaults to 10. The new `distributed_tracing.sampler.root.adaptive.sampling_target`, `distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target` and `distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target` options override that target for a single section. Sections without their own target now share one adaptive sampler, so their traces count toward a single sampling target instead of each section sampling up to the target independently. With default settings, the agent therefore samples fewer traces overall when it handles both root and remote-parent traffic.
-
-- **Bugfix: Adaptive sampler honors its sampling target in the first period**
-
-  During the first sampling period, the adaptive sampler always stopped at 10 sampled transactions regardless of the configured or server-supplied sampling target. It now samples up to the actual target.
-
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
 
   Setting `disable_view_partial_instrumentation` to `true` stops the agent from recording a segment and a `View/<path>/Partial` metric for each partial and collection render. Their time is still included in the template or layout that rendered them. Unlike `disable_view_instrumentation`, template and layout timings are kept. Defaults to `false`. Thank you to [@andrewfader](https://github.com/andrewfader) for this contribution. [PR#3716](https://github.com/newrelic/newrelic-ruby-agent/pull/3716)
@@ -34,9 +26,17 @@
 
   If `opentelemetry.enabled` is `false`, these environment variables will have no impact. The OpenTelemetry environment variables have the same precedence level as New Relic environment variables. If the same value is set by both a New Relic environment variable (ex. `NEW_RELIC_APP_NAME`), the New Relic variable will take precedence. Keep in mind that this is an experimental feature and may be subject to significant changes without a major release. [PR#3619](https://github.com/newrelic/newrelic-ruby-agent/pull/3619)
 
+- **Feature: Add adaptive sampling target configuration options**
+
+  The new `distributed_tracing.sampler.adaptive_sampling_target` option sets the number of transactions the adaptive sampler marks as sampled per sampling period. It must be an integer from 1 to 120 and defaults to 10. The new `distributed_tracing.sampler.root.adaptive.sampling_target`, `distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target` and `distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target` options override that target for a single section. Sections without their own target now share one adaptive sampler, so their traces count toward a single sampling target instead of each section sampling up to the target independently. With default settings, the agent therefore samples fewer traces overall when it handles both root and remote-parent traffic. [PR#3740](https://github.com/newrelic/newrelic-ruby-agent/pull/3740)
+
 - **Enhancement: Stop polling for agent commands**
 
   The agent no longer polls New Relic for agent commands once a minute. It now receives them with its regular data harvest, which removes one request per agent per minute. [PR#3715](https://github.com/newrelic/newrelic-ruby-agent/pull/3715)
+
+- **Bugfix: Adaptive sampler honors its sampling target in the first period**
+
+  During the first sampling period, the adaptive sampler always stopped at 10 sampled transactions regardless of the configured or server-supplied sampling target. It now samples up to the actual target. [PR#3740](https://github.com/newrelic/newrelic-ruby-agent/pull/3740)
 
 - **Bugfix: Stop shipping Claude Code files in the published gem**
 
