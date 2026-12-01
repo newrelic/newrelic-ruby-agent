@@ -2,6 +2,14 @@
 
 ## dev
 
+- **Feature: Add adaptive sampling target configuration options**
+
+  The new `distributed_tracing.sampler.adaptive_sampling_target` option sets the number of transactions the adaptive sampler marks as sampled per sampling period. It must be an integer from 1 to 120 and defaults to 10. The new `distributed_tracing.sampler.root.adaptive.sampling_target`, `distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target` and `distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target` options override that target for a single section. Sections without their own target now share one adaptive sampler, so their traces count toward a single sampling target instead of each section sampling up to the target independently. With default settings, the agent therefore samples fewer traces overall when it handles both root and remote-parent traffic.
+
+- **Bugfix: Adaptive sampler honors its sampling target in the first period**
+
+  During the first sampling period, the adaptive sampler always stopped at 10 sampled transactions regardless of the configured or server-supplied sampling target. It now samples up to the actual target.
+
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
 
   Setting `disable_view_partial_instrumentation` to `true` stops the agent from recording a segment and a `View/<path>/Partial` metric for each partial and collection render. Their time is still included in the template or layout that rendered them. Unlike `disable_view_instrumentation`, template and layout timings are kept. Defaults to `false`. Thank you to [@andrewfader](https://github.com/andrewfader) for this contribution. [PR#3716](https://github.com/newrelic/newrelic-ruby-agent/pull/3716)

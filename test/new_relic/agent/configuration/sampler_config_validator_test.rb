@@ -250,5 +250,80 @@ module NewRelic::Agent::Configuration
         assert_equal 'adaptive', strategy, "Expected sampler strategy to be 'adaptive' when ratio is invalid"
       end
     end
+
+    SAMPLING_TARGET_KEYS = [
+      :'distributed_tracing.sampler.adaptive_sampling_target',
+      :'distributed_tracing.sampler.root.adaptive.sampling_target',
+      :'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target',
+      :'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target'
+    ].freeze
+
+    VALID_SAMPLING_TARGETS = [1, 60, 120].freeze
+    INVALID_SAMPLING_TARGETS = [0, 121, -5].freeze
+
+    def test_sampling_target_defaults
+      assert_equal 10, NewRelic::Agent.config[:'distributed_tracing.sampler.adaptive_sampling_target']
+      SAMPLING_TARGET_KEYS.drop(1).each { |key| assert_nil NewRelic::Agent.config[key], key }
+    end
+
+    def test_sampling_target_accepts_values_in_range
+      SAMPLING_TARGET_KEYS.each do |key|
+        VALID_SAMPLING_TARGETS.each do |value|
+          with_config(key => value) { assert_equal value, NewRelic::Agent.config[key], key }
+        end
+      end
+    end
+
+    def test_global_sampling_target_falls_back_to_default_when_out_of_range
+      key = SAMPLING_TARGET_KEYS.first
+      INVALID_SAMPLING_TARGETS.each do |value|
+        with_config(key => value) { assert_equal 10, NewRelic::Agent.config[key] }
+      end
+    end
+
+    def test_section_sampling_target_falls_back_to_nil_when_out_of_range
+      SAMPLING_TARGET_KEYS.drop(1).each do |key|
+        INVALID_SAMPLING_TARGETS.each do |value|
+          with_config(key => value) { assert_nil NewRelic::Agent.config[key], "#{key} => #{value}" }
+        end
+      end
+    end
+
+    def test_validate_sampling_target_returns_nil_for_nil
+      assert_nil SamplerConfigValidator.validate_sampling_target(:key, 10).call(nil)
+    end
+
+    def test_validate_sampling_target_rejects_non_integers
+      transform = SamplerConfigValidator.validate_sampling_target(:key, 10)
+
+      assert_equal 10, transform.call(5.5)
+      assert_equal 10, transform.call('5')
+    end
+
+    def test_validate_sampling_target_warns_once_per_key
+      transform = SamplerConfigValidator.validate_sampling_target(:warn_key, nil)
+      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/warn_key/)).once
+
+      3.times { transform.call(500) }
+    end
+
+    def test_section_sampling_target_warning_names_the_global_fallback
+      key = :'distributed_tracing.sampler.root.adaptive.sampling_target'
+      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Using `distributed_tracing.sampler.adaptive_sampling_target` instead/))
+
+      NewRelic::Agent::Configuration::DEFAULTS[key][:transform].call(500)
+    end
+
+    def test_sampling_target_keys_are_not_allowed_from_server
+      SAMPLING_TARGET_KEYS.each do |key|
+        refute NewRelic::Agent::Configuration::DEFAULTS[key][:allowed_from_server], key
+      end
+    end
+
+    def test_sampling_target_defaults_to_the_global_adaptive_sampling_target
+      with_config(:'distributed_tracing.sampler.adaptive_sampling_target' => 42) do
+        assert_equal 42, NewRelic::Agent.config[:sampling_target]
+      end
+    end
   end
 end
