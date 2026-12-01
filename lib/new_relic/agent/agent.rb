@@ -110,13 +110,12 @@ module NewRelic
       def init_adaptive_samplers
         period = Agent.config[:sampling_target_period_in_seconds]
         shared = AdaptiveSampler.new(Agent.config[:sampling_target], period)
-        @adaptive_sampler = adaptive_sampler_for(:root, shared, period)
-        @adaptive_sampler_remote_parent_sampled = adaptive_sampler_for(:remote_parent_sampled, shared, period)
-        @adaptive_sampler_remote_parent_not_sampled = adaptive_sampler_for(:remote_parent_not_sampled, shared, period)
+        @adaptive_sampler = adaptive_sampler_for(:root, Agent.config[:'distributed_tracing.sampler.root.adaptive.sampling_target'], shared, period)
+        @adaptive_sampler_remote_parent_sampled = adaptive_sampler_for(:remote_parent_sampled, Agent.config[:'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target'], shared, period)
+        @adaptive_sampler_remote_parent_not_sampled = adaptive_sampler_for(:remote_parent_not_sampled, Agent.config[:'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target'], shared, period)
       end
 
-      def adaptive_sampler_for(section, shared, period)
-        target = Agent.config[:"distributed_tracing.sampler.#{section}.adaptive.sampling_target"]
+      def adaptive_sampler_for(section, target, shared, period)
         sampler = target ? AdaptiveSampler.new(target, period, follow_server_target: false, label: section.to_s) : shared
         NewRelic::Agent.logger.debug("Adaptive sampler for #{section}: #{sampler.label}, target #{sampler.stats[:target]}")
         sampler

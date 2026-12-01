@@ -37,6 +37,7 @@ module NewRelic::Agent::Instrumentation
 
     def test_start_with_exception_raised
       logger = MiniTest::Mock.new
+      def logger.debug(*); end
 
       NewRelic::Agent.stub :logger, logger do
         logger.expect :error, nil, [/Error during .* callback/]
@@ -88,6 +89,7 @@ module NewRelic::Agent::Instrumentation
 
     def test_finish_with_exception_raised
       logger = MiniTest::Mock.new
+      def logger.debug(*); end
 
       NewRelic::Agent.stub :logger, logger do
         logger.expect :error, nil, [/Error during .* callback/]

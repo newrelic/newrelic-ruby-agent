@@ -19,7 +19,8 @@ module NewRelic
       end
 
       def teardown
-        config_callbacks.replace(@original_callbacks)
+        config_callbacks.clear
+        @original_callbacks.each { |key, procs| config_callbacks[key] = procs }
         agent = NewRelic::Agent.instance
         agent.instance_variable_set(:@adaptive_sampler, @original[0])
         agent.instance_variable_set(:@adaptive_sampler_remote_parent_sampled, @original[1])

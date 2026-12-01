@@ -54,7 +54,7 @@ module NewRelic
                 NewRelic::Agent.logger.warn(
                   "Invalid value for #{target_key} (value: #{target.inspect}). The value must be an " \
                   "integer between #{SAMPLING_TARGET_RANGE.min} and #{SAMPLING_TARGET_RANGE.max}. " \
-                  "Using #{fallback.inspect} instead."
+                  "Using #{fallback_description(fallback)} instead."
                 )
 
                 @sampler_strategy_warnings[target_key] = true
@@ -62,6 +62,10 @@ module NewRelic
 
               fallback
             end
+          end
+
+          def fallback_description(fallback)
+            fallback.nil? ? '`distributed_tracing.sampler.adaptive_sampling_target`' : fallback.inspect
           end
 
           def valid_sampling_target?(target)
