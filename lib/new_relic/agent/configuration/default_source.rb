@@ -208,13 +208,13 @@ module NewRelic
         def self.convert_to_constant_list(string_array)
           return string_array if string_array.empty?
 
-          constants = string_array.map! do |class_name|
+          string_array.map do |class_name|
+            next class_name if class_name.is_a?(Module)
+
             const = ::NewRelic::LanguageSupport.constantize(class_name)
             NewRelic::Agent.logger.warn("Ignoring invalid constant '#{class_name}' in #{string_array}") unless const
             const
-          end
-          constants.compact!
-          constants
+          end.compact
         end
 
         OBJECT_ALLOCATION_INTERVAL_MINIMUM = 1000
@@ -2396,7 +2396,7 @@ module NewRelic
           :allowed_from_server => false,
           :transform => DefaultSource.method(:convert_to_constant_list),
           :transformed_type => Array,
-          :description => 'Specify a list of exceptions you do not want the agent to strip when [strip_exception_messages](#strip_exception_messages-enabled) is `true`. Separate exceptions with a comma. For example, `"ImportantException,PreserveMessageException"`.'
+          :description => 'Specify a list of exceptions you do not want the agent to strip when [strip_exception_messages](#strip_exception_messages-enabled) is `true`. Separate exceptions with a comma, or use a YAML list. For example, `"ImportantException,PreserveMessageException"`.'
         },
         # Agent Control
         :'agent_control.enabled' => {

@@ -364,6 +364,16 @@ module NewRelic::Agent::Configuration
       assert_equal [LocalJumpError], @manager[:'strip_exception_messages.allowed_classes']
     end
 
+    def test_allowed_classes_yaml_list_survives_cache_reset
+      @manager.add_config_for_testing(:'strip_exception_messages.allowed_classes' => %w[ArgumentError KeyError])
+
+      assert_equal [ArgumentError, KeyError], @manager[:'strip_exception_messages.allowed_classes']
+
+      @manager.replace_or_add_config(ServerSource.new({}, @manager))
+
+      assert_equal [ArgumentError, KeyError], @manager[:'strip_exception_messages.allowed_classes']
+    end
+
     def test_should_log_when_applying
       log = with_array_logger(:debug) do
         @manager.add_config_for_testing(:test => 'asdf')

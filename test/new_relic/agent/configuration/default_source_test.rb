@@ -187,6 +187,17 @@ module NewRelic::Agent::Configuration
       end
     end
 
+    def test_convert_to_constant_list_does_not_mutate_its_input
+      input = %w[ArgumentError KeyError]
+      DefaultSource.convert_to_constant_list(input)
+
+      assert_equal %w[ArgumentError KeyError], input
+    end
+
+    def test_convert_to_constant_list_passes_through_modules
+      assert_equal [ArgumentError, KeyError], DefaultSource.convert_to_constant_list([ArgumentError, 'KeyError'])
+    end
+
     def test_all_settings_specify_whether_they_are_allowed_from_server
       unspecified_keys = []
       bad_value_keys = []
