@@ -68,13 +68,12 @@ Style/FileNull:
     - 'test/new_relic/fake_server.rb'
     - 'test/performance/lib/performance/options.rb'
 
-# Offense count: 5
+# Offense count: 4
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/MapIntoArray:
   Exclude:
     - 'Rakefile'
     - 'lib/new_relic/agent/database/explain_plan_helpers.rb'
-    - 'lib/tasks/helpers/format.rb'
 
 # Offense count: 4
 # Configuration parameters: Max.
