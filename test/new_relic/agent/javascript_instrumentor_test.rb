@@ -274,7 +274,7 @@ class NewRelic::Agent::JavaScriptInstrumentorTest < Minitest::Test
   def test_data_for_js_agent_produced_a_log_statement_for_custom_attributes
     logger = Object.new
     logger.instance_variable_set(:@seen, false)
-    def logger.debug(msg = yield); @seen = true if msg.match?(/Appending the following.*\["pather_panchali"\]/); end
+    def logger.debug(msg); @seen = true if msg.match?(/Appending the following.*\["pather_panchali"\]/); end
     with_config(ATTRIBUTES_ENABLED => true) do
       in_transaction do
         NewRelic::Agent.stub :logger, logger do
@@ -291,7 +291,7 @@ class NewRelic::Agent::JavaScriptInstrumentorTest < Minitest::Test
   def test_data_for_js_agent_produced_a_log_statement_for_empty_custom_attributes
     logger = Object.new
     logger.instance_variable_set(:@seen, false)
-    def logger.debug(msg = yield); @seen = true if msg.include?('No custom attributes found'); end
+    def logger.debug(msg); @seen = true if msg.include?('No custom attributes found'); end
     with_config(ATTRIBUTES_ENABLED => false) do
       in_transaction do
         NewRelic::Agent.stub :logger, logger do

@@ -39,7 +39,6 @@ module NewRelic
           @sampled_count += 1 if sampled
           @seen += 1
 
-          NewRelic::Agent.logger.debug { "Adaptive sampler (#{@label}, target #{@target}) decided sampled=#{sampled}" }
           sampled
         end
       end

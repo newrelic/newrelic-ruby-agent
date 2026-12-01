@@ -89,18 +89,6 @@ module NewRelic
         end
       end
 
-      def test_sampled_decision_is_logged_with_label_and_target
-        nr_freeze_process_time
-        sampler = AdaptiveSampler.new(1, 60, follow_server_target: false, label: 'root')
-        log = with_array_logger(:debug) do
-          sampler.sampled?
-          sampler.sampled?
-        end
-
-        assert_log_contains(log, Regexp.escape('Adaptive sampler (root, target 1) decided sampled=true'))
-        assert_log_contains(log, Regexp.escape('Adaptive sampler (root, target 1) decided sampled=false'))
-      end
-
       def test_exponential_backoff_can_be_nonzero_value
         sampler = NewRelic::Agent.instance.adaptive_sampler
         # 19 is the mathematical maximum for a nonzero value for the default @target = 10
