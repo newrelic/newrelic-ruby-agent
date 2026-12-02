@@ -1553,6 +1553,49 @@ module NewRelic
           :transform => SamplerConfigValidator.method(:validate_sampling_ratio),
           :description => 'The ratio used for the trace_id_ratio_based sampling decision for the remote parent not sampled sampler. This must be a float between 0.0 and 1.0. If you provide an invalid value or do not provide a value, the sampler will not use the trace_id_ratio_based_sampler and fall back to the default sampler.'
         },
+        :'distributed_tracing.sampler.adaptive_sampling_target' => {
+          :default => 10,
+          :public => true,
+          :type => Integer,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.adaptive_sampling_target', 10
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled. This must be an integer between 1 and 120. This target is shared by every section (`root`, `remote_parent_sampled` and `remote_parent_not_sampled`) that uses the adaptive sampler and does not set its own `adaptive.sampling_target`, so all of their traces count toward the same total. If you provide an invalid value, the default of 10 is used.'
+        },
+        :'distributed_tracing.sampler.root.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.root.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled for traces without a remote parent. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
+        },
+        :'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled when a remote parent is sampled. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
+        },
+        :'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled when a remote parent is not sampled. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
+        },
         # Elasticsearch
         :'elasticsearch.capture_cluster_name' => {
           :default => true,
@@ -2841,7 +2884,7 @@ module NewRelic
           :description => 'Enable or disable page load timing (sometimes referred to as real user monitoring or RUM).'
         },
         :sampling_target => {
-          :default => 10,
+          :default => proc { NewRelic::Agent.config[:'distributed_tracing.sampler.adaptive_sampling_target'] },
           :public => false,
           :type => Integer,
           :allowed_from_server => true,

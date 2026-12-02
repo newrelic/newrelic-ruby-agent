@@ -5,8 +5,12 @@
 module NewRelic
   module Agent
     class AdaptiveSampler
-      def initialize(target_samples = 10, period_duration = 60)
+      attr_reader :label
+
+      def initialize(target_samples = 10, period_duration = 60, follow_server_target: true, label: 'shared')
         @target = target_samples
+        @follow_server_target = follow_server_target
+        @label = label
         @seen = 0
         @seen_last = 0
         @sampled_count = 0
@@ -24,7 +28,7 @@ module NewRelic
         @lock.synchronize do
           reset_if_period_expired!
           sampled = if @first_period
-            @sampled_count < 10
+            @sampled_count < @target
           elsif @sampled_count < @target
             rand(@seen_last) < @target
           else
@@ -70,7 +74,7 @@ module NewRelic
       end
 
       def register_config_callbacks
-        register_sampling_target_callback
+        register_sampling_target_callback if @follow_server_target
         register_sampling_period_callback
       end
 

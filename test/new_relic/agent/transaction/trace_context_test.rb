@@ -8,6 +8,8 @@ module NewRelic::Agent
   class Transaction
     module TraceContext
       class TraceContextTest < Minitest::Test
+        SAMPLER_NAMES = %i[adaptive_sampler adaptive_sampler_remote_parent_sampled adaptive_sampler_remote_parent_not_sampled].freeze
+
         def setup
           nr_freeze_process_time(Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond))
 
@@ -174,6 +176,32 @@ module NewRelic::Agent
 
           assert_same trace_context_header_data, t.distributed_tracer.trace_context_header_data
           assert_nil t.distributed_tracer.parent_transaction_id
+        end
+
+        def test_trace_parent_without_trace_state_consumes_only_the_matching_remote_parent_sampler
+          with_distinct_adaptive_samplers do
+            assert_remote_parent_samplers_consumed_by_flags
+          end
+        end
+
+        def assert_remote_parent_samplers_consumed_by_flags
+          {'01' => :adaptive_sampler_remote_parent_sampled, '00' => :adaptive_sampler_remote_parent_not_sampled}.each do |flags, sampler_name|
+            header_data = NewRelic::Agent::DistributedTracing::TraceContext.parse(
+              format: NewRelic::FORMAT_RACK,
+              carrier: {'HTTP_TRACEPARENT' => "00-#{'a' * 32}-#{'b' * 16}-#{flags}"},
+              trace_state_entry_key: AccountHelpers.trace_state_entry_key
+            )
+            seen_before = adaptive_samplers_seen
+
+            in_transaction('child') do |txn|
+              txn.distributed_tracer.accept_trace_context(header_data)
+              txn.sampled?
+            end
+
+            expected = seen_before.merge(sampler_name => seen_before[sampler_name] + 1)
+
+            assert_equal expected, adaptive_samplers_seen
+          end
         end
 
         def test_accept_trace_state_actually_sets_transaction_attributes
@@ -455,6 +483,24 @@ module NewRelic::Agent
           trace_state: ['other=asdf'],
           trace_state_vendors: '')
           NewRelic::Agent::DistributedTracing::TraceContext::HeaderData.new(trace_parent, trace_state_payload, trace_state, 10, trace_state_vendors)
+        end
+
+        private
+
+        def with_distinct_adaptive_samplers
+          agent = NewRelic::Agent.instance
+          originals = SAMPLER_NAMES.map { |name| agent.public_send(name) }
+          SAMPLER_NAMES.each { |name| agent.instance_variable_set(:"@#{name}", NewRelic::Agent::AdaptiveSampler.new(10, 60, follow_server_target: false)) }
+          yield
+        ensure
+          SAMPLER_NAMES.zip(originals) { |name, sampler| agent.instance_variable_set(:"@#{name}", sampler) }
+        end
+
+        def adaptive_samplers_seen
+          agent = NewRelic::Agent.instance
+          SAMPLER_NAMES.to_h do |name|
+            [name, agent.public_send(name).stats[:seen]]
+          end
         end
       end
     end
