@@ -1,6 +1,6 @@
 # New Relic Ruby Agent Release Notes
 
-## dev
+## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
 

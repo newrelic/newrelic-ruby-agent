@@ -2,7 +2,7 @@ configurationDefinitions:
   - platform: KUBERNETESCLUSTER
     description: Ruby agent configuration
     type: AgentConfig
-    version: 1.1.0
+    version: 2.0.0
     schema: ./schemas/config.json
     format: yml
     bindings:
