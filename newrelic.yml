@@ -36,16 +36,19 @@ common: &default_settings
   # For example: [one.custom.event, another.event, a.third.event]
   # active_support_custom_events_names: []
 
-  # If false, all LLM instrumentation (OpenAI only for now) will be disabled and
-  # no metrics, events, or spans will be sent. AI Monitoring is automatically
-  # disabled if high_security mode is enabled.
-  # ai_monitoring.enabled: false
+  # If true, LLM instrumentation will send metrics, events, and spans. Whether
+  # input and output content is included is controlled by
+  # ai_monitoring.record_content.enabled. If false, no AI monitoring data will be
+  # sent.
+  # ai_monitoring.basic_telemetry.enabled: true
 
-  # If false, LLM instrumentation (OpenAI only for now) will not capture the
-  # content attribute on LlmChatCompletionMessage events or the input attribute on
-  # LlmEmbedding events. This is an optional security setting to prevent recording
-  # sensitive data sent to and received from your LLMs.
-  # ai_monitoring.record_content.enabled: true
+  # If false, LLM instrumentation will not capture the content attribute on
+  # LlmChatCompletionMessage events or the input attribute on LlmEmbedding events.
+  # This is an optional security setting to prevent recording sensitive data sent
+  # to and received from your LLMs. If unset, content is captured only when the
+  # deprecated ai_monitoring.enabled setting is explicitly true. AI Monitoring is
+  # automatically disabled if high_security mode is enabled.
+  # ai_monitoring.record_content.enabled: nil
 
   # If true, enables capture of all HTTP request headers for all destinations.
   # allow_all_headers: false
@@ -337,6 +340,11 @@ common: &default_settings
   # If true, disables view instrumentation.
   # disable_view_instrumentation: false
 
+  # If true, disables segments and metrics for partial and collection renders.
+  # Their time is included in the enclosing segment, usually the template or
+  # layout that rendered them.
+  # disable_view_partial_instrumentation: false
+
   # If true, the agent won't sample performance measurements from the Ruby VM.
   # disable_vm_sampler: false
 
@@ -346,21 +354,78 @@ common: &default_settings
   # enable this feature.
   # distributed_tracing.enabled: true
 
+  # The target number of transactions per sampling period (60 seconds) that the
+  # adaptive sampler marks as sampled. This must be an integer between 1 and 120.
+  # This target is shared by every section (root, remote_parent_sampled and
+  # remote_parent_not_sampled) that uses the adaptive sampler and does not set its
+  # own adaptive.sampling_target, so all of their traces count toward the same
+  # total. If you provide an invalid value, the default of 10 is used.
+  # distributed_tracing.sampler.adaptive_sampling_target: 10
+
   # This setting controls the behavior of transaction sampling when a remote
   # parent is not sampled. Available values are adaptive (the default), always_on,
   # always_off, and trace_id_ratio_based.
   # distributed_tracing.sampler.remote_parent_not_sampled: adaptive
+
+  # The target number of transactions per sampling period (60 seconds) that the
+  # adaptive sampler marks as sampled when a remote parent is not sampled. This
+  # must be an integer between 1 and 120. When set, it takes precedence over
+  # distributed_tracing.sampler.adaptive_sampling_target and only traces in this
+  # section count toward the target. If you provide an invalid value or do not
+  # provide a value, the shared
+  # distributed_tracing.sampler.adaptive_sampling_target is used.
+  # distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target: nil
+
+  # The ratio used for the trace_id_ratio_based sampling decision for the remote
+  # parent not sampled sampler. This must be a float between 0.0 and 1.0. If you
+  # provide an invalid value or do not provide a value, the sampler will not use
+  # the trace_id_ratio_based_sampler and fall back to the default sampler.
+  # distributed_tracing.sampler.remote_parent_not_sampled.trace_id_ratio_based.ratio: nil
 
   # This setting controls the behavior of transaction sampling when a remote
   # parent is sampled. Available values are adaptive (the default), always_on,
   # always_off, and trace_id_ratio_based.
   # distributed_tracing.sampler.remote_parent_sampled: adaptive
 
+  # The target number of transactions per sampling period (60 seconds) that the
+  # adaptive sampler marks as sampled when a remote parent is sampled. This must
+  # be an integer between 1 and 120. When set, it takes precedence over
+  # distributed_tracing.sampler.adaptive_sampling_target and only traces in this
+  # section count toward the target. If you provide an invalid value or do not
+  # provide a value, the shared
+  # distributed_tracing.sampler.adaptive_sampling_target is used.
+  # distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target: nil
+
+  # The ratio used for the trace_id_ratio_based sampling decision for the remote
+  # parent sampled sampler. This must be a float between 0.0 and 1.0. If you
+  # provide an invalid value, the sampler will not use the trace_id_ratio_based
+  # sampler and will return to the default behavior. If you do not provide a
+  # value, the sampler will not use the trace_id_ratio_based_sampler and fall back
+  # to the default sampler.
+  # distributed_tracing.sampler.remote_parent_sampled.trace_id_ratio_based.ratio: nil
+
   # This setting controls the behavior of transaction sampling for transactions
   # without a remote parent (traces that originate within this instance of the New
   # Relic agent). Available values are adaptive (the default), always_on,
   # always_off, and trace_id_ratio_based.
   # distributed_tracing.sampler.root: adaptive
+
+  # The target number of transactions per sampling period (60 seconds) that the
+  # adaptive sampler marks as sampled for traces without a remote parent. This
+  # must be an integer between 1 and 120. When set, it takes precedence over
+  # distributed_tracing.sampler.adaptive_sampling_target and only traces in this
+  # section count toward the target. If you provide an invalid value or do not
+  # provide a value, the shared
+  # distributed_tracing.sampler.adaptive_sampling_target is used.
+  # distributed_tracing.sampler.root.adaptive.sampling_target: nil
+
+  # The ratio used for the trace_id_ratio_based sampling decision for the root
+  # sampler. This must be a float between 0.0 and 1.0. If you provide an invalid
+  # value, the sampler will not use the trace_id_ratio_based sampler and will
+  # return to the default behavior. If you do not provide a value, the sampler
+  # will not use the trace_id_ratio_based_sampler and fall back to the default
+  # sampler.
+  # distributed_tracing.sampler.root.trace_id_ratio_based.ratio: nil
 
   # If true, the agent captures the Elasticsearch cluster name in transaction
   # traces.
@@ -940,8 +1005,8 @@ common: &default_settings
   # span_events.queue_size: 10000
 
   # Specify a list of exceptions you do not want the agent to strip when
-  # strip_exception_messages is true. Separate exceptions with a comma. For
-  # example, "ImportantException,PreserveMessageException".
+  # strip_exception_messages is true. Separate exceptions with a comma, or use a
+  # YAML list. For example, "ImportantException,PreserveMessageException".
   # strip_exception_messages.allowed_classes: []
 
   # If true, the agent strips messages from all exceptions except those in the
