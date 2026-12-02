@@ -54,6 +54,10 @@
 
   A process forked without the agent's `after_fork` running in the child, such as a `Parallel` worker with `instrumentation.parallel` set to `disabled`, inherited the parent's unsent logs, metrics, and events and sent them again when it exited. The agent now empties those buffers in the child as soon as it is forked. This fix is avaliable for Ruby versions 3.1+. Thank you to [@genya0407](https://github.com/genya0407) for reporting this issue. [Issue#3718](https://github.com/newrelic/newrelic-ruby-agent/issues/3718)
 
+- **Bugfix: Stop running `hostname -f` when connecting**
+
+  The agent no longer starts a `hostname -f` child process to find the fully qualified hostname it reports when connecting. It now looks the name up in-process. On Ruby 3.3 and later, the child process exiting could interrupt the main thread and cancel database queries in progress in some C extensions. With `tiny_tds`, for example, queries failed with SQL Server error 3980 or returned empty results. [PR#3748](https://github.com/newrelic/newrelic-ruby-agent/pull/3748)
+
 ## v10.9.1
 
 - **Bugfix: Action Controller instrumentation no longer errors when it can't identify the controller class**
