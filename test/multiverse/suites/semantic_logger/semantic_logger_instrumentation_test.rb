@@ -108,6 +108,7 @@ class SemanticLoggerInstrumentationTest < Minitest::Test
     with_config(:'application_logging.local_decorating.enabled' => true) do
       in_transaction do
         @logger.info('Decorate me!')
+        SemanticLogger.flush
       end
     end
     log_output = @written.string
@@ -125,6 +126,7 @@ class SemanticLoggerInstrumentationTest < Minitest::Test
     with_config(:'application_logging.local_decorating.enabled' => true) do
       in_transaction do
         @logger.info('Decorate me!')
+        SemanticLogger.flush
       end
     end
     log_output = @written.string

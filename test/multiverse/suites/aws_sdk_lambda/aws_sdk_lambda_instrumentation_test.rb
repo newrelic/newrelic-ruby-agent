@@ -36,26 +36,10 @@ class AwsSdkLambdaInstrumentationTest < Minitest::Test
 
   def test_client_call_raises_an_exception
     in_transaction do |txn|
-      client = Aws::Lambda::Client.new(region: REGION)
+      client = Aws::Lambda::Client.new(region: REGION, stub_responses: {invoke: RuntimeError.new('kaboom')})
       client.config.account_id = AWS_ACCOUNT_ID
 
-      # We need the aws-sdk-lambda client's `yield` to raise an exception for
-      # this test, but that's tricky given that we're monkeypatching the very
-      # client invocation method under test. So let's trust that
-      # capture_segment_error is thoroughly tested elsewhere and stub it to
-      # do its raise-and-notice-an-error thing in a predictable way so that the
-      # aws-sdk-lambda specific stuff can be tested.
-      capture_proc = proc do |segment|
-        error = RuntimeError.new('kaboom')
-        segment.notice_error(error)
-        raise error
-      end
-
-      NewRelic::Agent::Tracer.stub(:capture_segment_error,
-        capture_proc,
-        [NewRelic::Agent::Transaction::Segment]) do
-        assert_raises(RuntimeError) { client.invoke(function_name: 'Invoke-Me-And-Explode') }
-      end
+      assert_raises(RuntimeError) { client.invoke(function_name: 'Invoke-Me-And-Explode') }
 
       noticed_error = lambda_segment(txn).noticed_error
 
