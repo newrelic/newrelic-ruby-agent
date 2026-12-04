@@ -10,6 +10,7 @@ require 'new_relic/agent/configuration/server_source'
 require 'new_relic/agent/configuration/environment_source'
 require 'new_relic/agent/configuration/high_security_source'
 require 'new_relic/agent/configuration/open_telemetry_source'
+require 'new_relic/agent/configuration/event_harvest_config'
 
 module NewRelic
   module Agent
@@ -39,6 +40,7 @@ module NewRelic
                                                                       proc: proc { |s| BOOLEAN_MAP[s] }}}.freeze
 
         USER_CONFIG_CLASSES = [NewRelic::Agent::Configuration::EnvironmentSource, NewRelic::Agent::Configuration::YamlSource]
+        HARVEST_LIMIT_KEYS = (EventHarvestConfig::EVENT_HARVEST_CONFIG_KEY_MAPPING.values + [:'span_events.max_samples_stored']).freeze
 
         # Defining these explicitly saves object allocations that we incur
         # if we use Forwardable and def_delegators.
@@ -104,8 +106,8 @@ module NewRelic
         def replace_or_add_config(source)
           source.freeze
           was_finished = finished_configuring?
-
-          invoke_callbacks(:add, source)
+          invoke_callbacks(:add, source, HARVEST_LIMIT_KEYS)
+          previous_values = (source.keys - HARVEST_LIMIT_KEYS).select { |key| @callbacks.key?(key) }.to_h { |key| [key, @cache[key]] }
 
           case source
           when HighSecuritySource then @high_security_source = source
@@ -120,6 +122,9 @@ module NewRelic
           end
 
           reset_cache
+          previous_values.each do |key, previous_value|
+            @callbacks[key].each { |proc| proc.call(@cache[key]) } if @cache[key] != previous_value
+          end
           log_config(:add, source)
 
           notify_server_source_added if ServerSource === source
@@ -300,12 +305,13 @@ module NewRelic
           yield(@cache[key])
         end
 
-        def invoke_callbacks(direction, source)
+        def invoke_callbacks(direction, source, only_keys = nil)
           return unless source
           return if source.respond_to?(:empty?) && source.empty?
 
           source.keys.each do |key|
             next unless @callbacks.key?(key)
+            next if only_keys && !only_keys.include?(key)
 
             begin
               evaluated_source = evaluate_and_apply_transformations(key, source[key], config_category(source.class))
