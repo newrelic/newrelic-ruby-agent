@@ -37,9 +37,9 @@ module NewRelic
           }
         end
 
-        # The collector only reads the adaptive sampling target when it's sent nested, not flat
         def connect_settings
           settings = Agent.config.to_collector_hash
+          # The collector only reads the adaptive sampling target when it's sent nested, not flat
           settings.delete(:'distributed_tracing.sampler.adaptive_sampling_target')
           settings['distributed_tracing'] = {
             'sampler' => {
