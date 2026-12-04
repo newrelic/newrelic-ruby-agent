@@ -27,6 +27,10 @@ class NewRelic::Agent::Agent::ConnectTest < Minitest::Test
     NewRelic::Agent.reset_config
   end
 
+  def teardown
+    mocha_teardown
+  end
+
   def control
     fake_control = OpenStruct.new('local_env' => OpenStruct.new('snapshot' => []))
     fake_control.instance_eval do
@@ -102,7 +106,7 @@ class NewRelic::Agent::Agent::ConnectTest < Minitest::Test
   end
 
   def test_configure_transaction_tracer_server_disabled
-    config = NewRelic::Agent::Configuration::ServerSource.new('collect_traces' => false)
+    config = NewRelic::Agent::Configuration::ServerSource.new({'collect_traces' => false}, {:'transaction_tracer.enabled' => true})
 
     with_config(config) do
       refute_predicate @transaction_sampler, :enabled?

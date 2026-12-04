@@ -1,5 +1,75 @@
 # New Relic Ruby Agent Release Notes
 
+## v10.10.0
+
+- **Feature: Add `disable_view_partial_instrumentation` configuration option**
+
+  Setting `disable_view_partial_instrumentation` to `true` stops the agent from recording a segment and a `View/<path>/Partial` metric for each partial and collection render. Their time is still included in the template or layout that rendered them. Unlike `disable_view_instrumentation`, template and layout timings are kept. Defaults to `false`. Thank you to [@andrewfader](https://github.com/andrewfader) for this contribution. [PR#3716](https://github.com/newrelic/newrelic-ruby-agent/pull/3716)
+
+- **Feature: Report effective configuration to New Relic**
+
+  After connecting, the agent now reports the configuration settings it's running with to New Relic. To turn this off, set the new `enable_agent_settings` configuration option to `false`. [PR#3702](https://github.com/newrelic/newrelic-ruby-agent/pull/3702)
+
+- **Feature: Add `ai_monitoring.basic_telemetry.enabled` and deprecate `ai_monitoring.enabled`**
+
+  AI Monitoring now sends basic LLM telemetry (metrics, events, and spans, without input or output content) by default through the new `ai_monitoring.basic_telemetry.enabled` setting, which defaults to `true`. Whether content is sent is controlled by `ai_monitoring.record_content.enabled`, which no longer has a default value. `ai_monitoring.enabled` is deprecated and will be removed in the next major release; if you've explicitly set it, it still takes precedence. [PR#3698](https://github.com/newrelic/newrelic-ruby-agent/pull/3698)
+
+- **Feature: Add experimental support for some OpenTelemetry configuration options when opentelemetry.enabled is true**
+
+  If `opentelemetry.enabled` is `true`, the following OpenTelemetry environment variables will be applied to your agent's configuration:
+
+  | OpenTelemetry env var | New Relic env var         | New Relic YAML   |
+  | --------------------- | ------------------------- | ---------------- |
+  | `OTEL_SERVICE_NAME`   | `NEW_RELIC_APP_NAME`      | `:app_name`      |
+  | `OTEL_LOG_LEVEL`      | `NEW_RELIC_LOG_LEVEL`     | `:log_level`     |
+  | `OTEL_SDK_DISABLED`   | `NEW_RELIC_AGENT_ENABLED` | `:agent_enabled` |
+
+  If `opentelemetry.enabled` is `false`, these environment variables will have no impact. The OpenTelemetry environment variables have the same precedence level as New Relic environment variables. If the same value is set by both a New Relic environment variable (ex. `NEW_RELIC_APP_NAME`), the New Relic variable will take precedence. Keep in mind that this is an experimental feature and may be subject to significant changes without a major release. [PR#3619](https://github.com/newrelic/newrelic-ruby-agent/pull/3619)
+
+- **Feature: Add adaptive sampling target configuration options**
+
+  The new `distributed_tracing.sampler.adaptive_sampling_target` option sets the number of transactions the adaptive sampler marks as sampled per sampling period. It must be an integer from 1 to 120 and defaults to 10. The new `distributed_tracing.sampler.root.adaptive.sampling_target`, `distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target` and `distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target` options override that target for a single section. Sections without their own target now share one adaptive sampler, so their traces count toward a single sampling target instead of each section sampling up to the target independently. With default settings, the agent therefore samples fewer traces overall when it handles both root and remote-parent traffic. [PR#3740](https://github.com/newrelic/newrelic-ruby-agent/pull/3740)
+
+- **Enhancement: Stop polling for agent commands**
+
+  The agent no longer polls New Relic for agent commands once a minute. It now receives them with its regular data harvest, which removes one request per agent per minute. [PR#3715](https://github.com/newrelic/newrelic-ruby-agent/pull/3715)
+
+- **Bugfix: Adaptive sampler honors its sampling target in the first period**
+
+  During the first sampling period, the adaptive sampler always stopped at 10 sampled transactions regardless of the configured or server-supplied sampling target. It now samples up to the actual target. [PR#3740](https://github.com/newrelic/newrelic-ruby-agent/pull/3740)
+
+- **Bugfix: Stop shipping Claude Code files in the published gem**
+
+  Versions 10.7.0 through 10.9.1 of the gem included the repository's `.claude/` directory and `CLAUDE.md`. These development-only files are now excluded from the gem. Thank you to [@ceritium](https://github.com/ceritium) for reporting this issue. [Issue#3734](https://github.com/newrelic/newrelic-ruby-agent/issues/3734)
+
+- **Bugfix: Detect Puma as the dispatcher under rails server**
+
+  The agent previously detected Puma only when the app was started with the `puma` executable, so apps started with `rails server` logged `No known dispatcher detected.` and connected from the Puma master process. The agent now also detects Puma when its Rack handler is loaded. As with the `puma` executable, it waits to start until each Puma process handles its first request, which avoids an extra connection from the master in clustered mode. Apps started with `rackup` load the agent before Puma, so Puma still can't be detected there. Set `NEW_RELIC_DISPATCHER=puma` to get the same behavior. [PR#3706](https://github.com/newrelic/newrelic-ruby-agent/pull/3706)
+
+- **Bugfix: Keep `strip_exception_messages.allowed_classes` when given as a YAML list**
+
+  When `strip_exception_messages.allowed_classes` was set in `newrelic.yml` as a YAML list, the allowlist became empty after the agent connected, so every exception message was stripped. YAML lists now behave the same as comma-separated strings. Thank you to [@dferrazm-fhm](https://github.com/dferrazm-fhm) for reporting this issue. [PR#3747](https://github.com/newrelic/newrelic-ruby-agent/pull/3747)
+
+- **Bugfix: Rake instrumentation now traces the task named on the command line in Rails apps**
+
+  In Rails apps, the agent didn't trace Rake tasks that depend on `:environment` when they were run from the command line, such as `bin/rails my:task`, even when they were listed in `rake.tasks`. The agent now traces these tasks. Also, a traced task invoked from inside another traced Rake task is now recorded as a `Rake/invoke/<task>` segment instead of renaming the outer task's transaction. Thank you to [@foca](https://github.com/foca) for reporting this issue and sharing solution ideas. [Issue#3704](https://github.com/newrelic/newrelic-ruby-agent/issues/3704) [PR#3707](https://github.com/newrelic/newrelic-ruby-agent/pull/3707)
+
+- **Bugfix: Record response headers sent with lowercase names on Rack 3**
+
+  Rack 3 requires lowercase response header names, and responses that use a plain Hash for headers (such as Rails 7.2+ error pages) were missing the `response.headers.contentType` and `response.headers.contentLength` attributes. Browser monitoring also missed these headers when deciding whether to inject the JavaScript agent and when updating `content-length`. The agent now recognizes both the standard (`Content-Type`) and lowercase (`content-type`) spellings of these header names. [PR#3714](https://github.com/newrelic/newrelic-ruby-agent/pull/3714)
+
+- **Bugfix: Use the correct AWS partition in ARNs**
+
+  The `cloud.resource_id` attribute for DynamoDB, Kinesis, Firehose, and Lambda calls now uses the partition for the client's region, such as `aws-us-gov` for GovCloud or `aws-cn` for China, instead of always using `aws`. Lambda function names that are already full ARNs are now reported as-is instead of being wrapped in a second ARN. [PR#3730](https://github.com/newrelic/newrelic-ruby-agent/pull/3730)
+
+- **Bugfix: Stop forked processes from re-sending their parent's buffered data**
+
+  A process forked without the agent's `after_fork` running in the child, such as a `Parallel` worker with `instrumentation.parallel` set to `disabled`, inherited the parent's unsent logs, metrics, and events and sent them again when it exited. The agent now empties those buffers in the child as soon as it is forked. This fix is avaliable for Ruby versions 3.1+. Thank you to [@genya0407](https://github.com/genya0407) for reporting this issue. [Issue#3718](https://github.com/newrelic/newrelic-ruby-agent/issues/3718)
+
+- **Bugfix: Stop running `hostname -f` when connecting**
+
+  The agent no longer starts a `hostname -f` child process to find the fully qualified hostname it reports when connecting. It now looks the name up in-process. On Ruby 3.3 and later, the child process exiting could interrupt the main thread and cancel database queries in progress in some C extensions. With `tiny_tds`, for example, queries failed with SQL Server error 3980 or returned empty results. [PR#3748](https://github.com/newrelic/newrelic-ruby-agent/pull/3748)
+
 ## v10.9.1
 
 - **Bugfix: Action Controller instrumentation no longer errors when it can't identify the controller class**

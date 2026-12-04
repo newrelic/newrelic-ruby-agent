@@ -11,7 +11,7 @@ jobs:
       pull-requests: write
     steps:
     - name: Install Ruby 4.0
-      uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # tag v1.327.0
+      uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # tag v1.345.0
       with:
         ruby-version: 4.0
 
@@ -25,6 +25,18 @@ jobs:
 
     - name: Update newrelic.yml
       run: bundle exec rake newrelic:update_newrelicyml
+
+    # Must run before the schema version bump, bc it compares vs last release
+    - name: Regenerate config schema
+      run: |
+        set +e
+        ruby .fleetControl/schemaGeneration/generate_schema.rb
+        code=$?
+        set -e
+        case "$code" in
+          0|1) ;;
+          *) echo "Schema generation failed (exit $code)."; exit 1 ;;
+        esac
 
     # Fetch just the latest release tag (shallow) so the schema bump can diff
     # against the previous release without a full-history checkout.
