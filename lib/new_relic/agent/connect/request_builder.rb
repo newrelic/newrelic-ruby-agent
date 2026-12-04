@@ -29,12 +29,23 @@ module NewRelic
             :agent_version => NewRelic::VERSION::STRING,
             :environment => @environment_report,
             :metadata => environment_metadata,
-            :settings => Agent.config.to_collector_hash,
+            :settings => connect_settings,
             :high_security => Agent.config[:high_security],
             :utilization => UtilizationData.new.to_collector_hash,
             :identifier => "ruby:#{local_host}:#{Agent.config[:app_name].sort.join(',')}",
             :event_harvest_config => @event_harvest_config
           }
+        end
+
+        def connect_settings
+          settings = Agent.config.to_collector_hash
+          settings.delete(:'distributed_tracing.sampler.adaptive_sampling_target')
+          settings['distributed_tracing'] = {
+            'sampler' => {
+              'adaptive_sampling_target' => Agent.config[:'distributed_tracing.sampler.adaptive_sampling_target']
+            }
+          }
+          settings
         end
 
         # We've seen objects in the environment report (Rails.env in
