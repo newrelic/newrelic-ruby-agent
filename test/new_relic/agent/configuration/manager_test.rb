@@ -323,6 +323,43 @@ module NewRelic::Agent::Configuration
       assert_equal 'right', state
     end
 
+    def test_server_source_does_not_override_callback_when_higher_precedence_source_sets_key
+      with_environment('NEW_RELIC_SAMPLING_TARGET' => '2') do
+        @manager.replace_or_add_config(EnvironmentSource.new)
+        observed_value = nil
+        @manager.register_callback(:sampling_target) { |value| observed_value = value }
+
+        @manager.replace_or_add_config(ServerSource.new('sampling_target' => 10))
+
+        assert_equal 2, @manager[:sampling_target]
+        assert_equal 2, observed_value
+      end
+    end
+
+    def test_server_source_reaches_callback_when_it_has_highest_precedence
+      observed_value = nil
+      @manager.register_callback(:sampling_target) { |value| observed_value = value }
+
+      @manager.replace_or_add_config(ServerSource.new('sampling_target' => 7))
+
+      assert_equal 7, @manager[:sampling_target]
+      assert_equal 7, observed_value
+    end
+
+    def test_server_harvest_limit_reaches_callback_even_when_higher_precedence_source_sets_key
+      with_environment('NEW_RELIC_TRANSACTION_EVENTS_MAX_SAMPLES_STORED' => '1200') do
+        @manager.replace_or_add_config(EnvironmentSource.new)
+        observed_value = nil
+        @manager.register_callback(:'transaction_events.max_samples_stored') { |value| observed_value = value }
+
+        @manager.replace_or_add_config(ServerSource.new(
+          'event_harvest_config' => {'report_period_ms' => 5000, 'harvest_limits' => {'analytic_event_data' => 100}}
+        ))
+
+        assert_equal 100, observed_value
+      end
+    end
+
     def test_finished_configuring
       @manager.add_config_for_testing(:layer => 'yo')
 
