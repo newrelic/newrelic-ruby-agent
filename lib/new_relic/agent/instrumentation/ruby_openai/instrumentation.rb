@@ -12,6 +12,7 @@ module NewRelic::Agent::Instrumentation
     CHAT_COMPLETIONS_SEGMENT_NAME = 'Llm/completion/OpenAI/chat'
 
     def json_post_with_new_relic(path:, parameters:)
+      return yield unless NewRelic::Agent::LLM.instrumentation_enabled?
       return yield unless path == EMBEDDINGS_PATH || path == CHAT_COMPLETIONS_PATH
 
       NewRelic::Agent.record_instrumentation_invocation(INSTRUMENTATION_NAME)
@@ -153,7 +154,10 @@ module NewRelic::Agent::Instrumentation
     end
 
     def record_content_enabled?
-      NewRelic::Agent.config[:'ai_monitoring.record_content.enabled']
+      record_content = NewRelic::Agent.config[:'ai_monitoring.record_content.enabled']
+      return record_content unless record_content.nil?
+
+      NewRelic::Agent.config[:'ai_monitoring.enabled'] == true
     end
 
     def add_content(message, content)
@@ -177,7 +181,10 @@ module NewRelic::Agent::Instrumentation
     end
 
     def nr_supportability_metric
-      @nr_supportability_metric ||= "Supportability/Ruby/ML/OpenAI/#{::OpenAI::VERSION}"
+      metric = "Supportability/Ruby/ML/OpenAI/#{::OpenAI::VERSION}"
+      return metric if record_content_enabled?
+
+      "#{metric}/Basic"
     end
 
     def finish(segment, event)

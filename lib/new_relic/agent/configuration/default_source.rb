@@ -208,13 +208,13 @@ module NewRelic
         def self.convert_to_constant_list(string_array)
           return string_array if string_array.empty?
 
-          constants = string_array.map! do |class_name|
+          string_array.map do |class_name|
+            next class_name if class_name.is_a?(Module)
+
             const = ::NewRelic::LanguageSupport.constantize(class_name)
             NewRelic::Agent.logger.warn("Ignoring invalid constant '#{class_name}' in #{string_array}") unless const
             const
-          end
-          constants.compact!
-          constants
+          end.compact
         end
 
         OBJECT_ALLOCATION_INTERVAL_MINIMUM = 1000
@@ -373,19 +373,30 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'If `true`, the agent will use the ActiveRecord model\'s table name instead of the class name when naming ActiveRecord metrics, spans, and transaction trace segments. This can reduce cardinality when multiple models share a database table. Defaults to `false`.'
         },
+        # TODO: MAJOR VERSION: remove ai_monitoring.enabled and also make ai_monitoring.record_content.enabled false by default
         :'ai_monitoring.enabled' => {
-          :default => false,
+          :default => nil,
+          :allow_nil => true,
           :public => true,
           :type => Boolean,
           :allowed_from_server => true,
-          :description => 'If `false`, all LLM instrumentation (OpenAI only for now) will be disabled and no metrics, events, or spans will be sent. AI Monitoring is automatically disabled if `high_security` mode is enabled.'
+          :deprecated => true,
+          :description => deprecated_description(:'ai_monitoring.basic_telemetry.enabled', 'If `true`, LLM instrumentation will send metrics, events, and spans, with content governed by `ai_monitoring.record_content.enabled`. If `false`, no AI monitoring data will be sent, regardless of `ai_monitoring.basic_telemetry.enabled`. If unset, `ai_monitoring.basic_telemetry.enabled` is used. AI Monitoring is automatically disabled if `high_security` mode is enabled.')
         },
-        :'ai_monitoring.record_content.enabled' => {
+        :'ai_monitoring.basic_telemetry.enabled' => {
           :default => true,
           :public => true,
           :type => Boolean,
           :allowed_from_server => true,
-          :description => 'If `false`, LLM instrumentation (OpenAI only for now) will not capture the `content` attribute on LlmChatCompletionMessage events or the `input` attribute on LlmEmbedding events. This is an optional security setting to prevent recording sensitive data sent to and received from your LLMs.'
+          :description => 'If `true`, LLM instrumentation will send metrics, events, and spans. Whether input and output content is included is controlled by `ai_monitoring.record_content.enabled`. If `false`, no AI monitoring data will be sent.'
+        },
+        :'ai_monitoring.record_content.enabled' => {
+          :default => nil,
+          :allow_nil => true,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => true,
+          :description => 'If `false`, LLM instrumentation will not capture the `content` attribute on LlmChatCompletionMessage events or the `input` attribute on LlmEmbedding events. This is an optional security setting to prevent recording sensitive data sent to and received from your LLMs. If unset, content is captured only when the deprecated `ai_monitoring.enabled` setting is explicitly `true`. AI Monitoring is automatically disabled if `high_security` mode is enabled.'
         },
         # this is only set via server side config
         :apdex_t => {
@@ -452,6 +463,13 @@ module NewRelic
           :description => <<~DESCRIPTION
             Path to `newrelic.yml`. If undefined, the agent checks the following directories (in order): `config/newrelic.yml` -> `newrelic.yml` -> `$HOME/.newrelic/newrelic.yml` -> `$HOME/newrelic.yml`
           DESCRIPTION
+        },
+        :enable_agent_settings => {
+          :default => true,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => false,
+          :description => 'If `true`, the agent reports its effective configuration (all explicitly set configuration merged with server-side configuration) to New Relic after each connect.'
         },
         :'exclude_newrelic_header' => {
           :default => false,
@@ -531,6 +549,7 @@ module NewRelic
           :public => true,
           :type => String,
           :allowed_from_server => false,
+          :exclude_from_reported_settings => true,
           :description => 'Defines a host for communicating with the New Relic [collector](/docs/using-new-relic/welcome-new-relic/get-started/glossary/#collector) via a proxy server.'
         },
         :proxy_pass => {
@@ -607,7 +626,7 @@ module NewRelic
           :public => true,
           :type => Float,
           :allowed_from_server => true,
-          :description => 'Threshold (in seconds) above which the agent will collect explain plans. Relevant only when [`explain_enabled`](#transaction_tracer.explain_enabled) is true.'
+          :description => 'Threshold (in seconds) above which the agent will collect explain plans. Relevant only when [`explain_enabled`](#transaction_tracer-explain_enabled) is true.'
         },
         :'transaction_tracer.limit_segments' => {
           :default => 4000,
@@ -849,7 +868,7 @@ module NewRelic
           :public => true,
           :type => Boolean,
           :allowed_from_server => false,
-          :description => 'If `true`, the agent attaches [labels](https://docs.newrelic.com/docs/apm/agents/ruby-agent/configuration/ruby-agent-configuration/#labels) to log records.'
+          :description => 'If `true`, the agent attaches [labels](/docs/apm/agents/ruby-agent/configuration/ruby-agent-configuration-general-settings#labels) to log records.'
         },
         :'application_logging.forwarding.labels.exclude' => {
           :default => [],
@@ -1104,7 +1123,7 @@ module NewRelic
           :type => Boolean,
           :allowed_from_server => true,
           :description => "If `true`, the agent will report source code level metrics for traced methods.\n\tSee: " \
-                          'https://docs.newrelic.com/docs/apm/agents/ruby-agent/features/ruby-codestream-integration/'
+                          'https://docs.newrelic.com/docs/apm/agents/ruby-agent/features/ruby-code-level-metrics/'
         },
         # Continuous profiler
         :'profiling.enabled' => {
@@ -1448,6 +1467,13 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'If `true`, disables view instrumentation.'
         },
+        :disable_view_partial_instrumentation => {
+          :default => false,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => false,
+          :description => 'If `true`, disables segments and metrics for partial and collection renders. Their time is included in the enclosing segment, usually the template or layout that rendered them.'
+        },
         :disable_vm_sampler => {
           :default => false,
           :public => true,
@@ -1502,7 +1528,7 @@ module NewRelic
         },
         :'distributed_tracing.sampler.root.trace_id_ratio_based.ratio' => {
           :default => nil,
-          :public => false,
+          :public => true,
           :type => Float,
           :allow_nil => true,
           :allowed_from_server => false,
@@ -1511,7 +1537,7 @@ module NewRelic
         },
         :'distributed_tracing.sampler.remote_parent_sampled.trace_id_ratio_based.ratio' => {
           :default => nil,
-          :public => false,
+          :public => true,
           :type => Float,
           :allow_nil => true,
           :allowed_from_server => false,
@@ -1520,12 +1546,55 @@ module NewRelic
         },
         :'distributed_tracing.sampler.remote_parent_not_sampled.trace_id_ratio_based.ratio' => {
           :default => nil,
-          :public => false,
+          :public => true,
           :type => Float,
           :allow_nil => true,
           :allowed_from_server => false,
           :transform => SamplerConfigValidator.method(:validate_sampling_ratio),
           :description => 'The ratio used for the trace_id_ratio_based sampling decision for the remote parent not sampled sampler. This must be a float between 0.0 and 1.0. If you provide an invalid value or do not provide a value, the sampler will not use the trace_id_ratio_based_sampler and fall back to the default sampler.'
+        },
+        :'distributed_tracing.sampler.adaptive_sampling_target' => {
+          :default => 10,
+          :public => true,
+          :type => Integer,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.adaptive_sampling_target', 10
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled. This must be an integer between 1 and 120. This target is shared by every section (`root`, `remote_parent_sampled` and `remote_parent_not_sampled`) that uses the adaptive sampler and does not set its own `adaptive.sampling_target`, so all of their traces count toward the same total. If you provide an invalid value, the default of 10 is used.'
+        },
+        :'distributed_tracing.sampler.root.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.root.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled for traces without a remote parent. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
+        },
+        :'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled when a remote parent is sampled. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
+        },
+        :'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target' => {
+          :default => nil,
+          :public => true,
+          :type => Integer,
+          :allow_nil => true,
+          :allowed_from_server => false,
+          :transform => SamplerConfigValidator.validate_sampling_target(
+            :'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target', nil
+          ),
+          :description => 'The target number of transactions per sampling period (60 seconds) that the adaptive sampler marks as sampled when a remote parent is not sampled. This must be an integer between 1 and 120. When set, it takes precedence over `distributed_tracing.sampler.adaptive_sampling_target` and only traces in this section count toward the target. If you provide an invalid value or do not provide a value, the shared `distributed_tracing.sampler.adaptive_sampling_target` is used.'
         },
         # Elasticsearch
         :'elasticsearch.capture_cluster_name' => {
@@ -2370,7 +2439,7 @@ module NewRelic
           :allowed_from_server => false,
           :transform => DefaultSource.method(:convert_to_constant_list),
           :transformed_type => Array,
-          :description => 'Specify a list of exceptions you do not want the agent to strip when [strip_exception_messages](#strip_exception_messages-enabled) is `true`. Separate exceptions with a comma. For example, `"ImportantException,PreserveMessageException"`.'
+          :description => 'Specify a list of exceptions you do not want the agent to strip when [strip_exception_messages](#strip_exception_messages-enabled) is `true`. Separate exceptions with a comma, or use a YAML list. For example, `"ImportantException,PreserveMessageException"`.'
         },
         # Agent Control
         :'agent_control.enabled' => {
@@ -2815,7 +2884,7 @@ module NewRelic
           :description => 'Enable or disable page load timing (sometimes referred to as real user monitoring or RUM).'
         },
         :sampling_target => {
-          :default => 10,
+          :default => proc { NewRelic::Agent.config[:'distributed_tracing.sampler.adaptive_sampling_target'] },
           :public => false,
           :type => Integer,
           :allowed_from_server => true,

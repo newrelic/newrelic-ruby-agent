@@ -8,6 +8,8 @@ module NewRelic
       # Handles validation for the `distributed_tracing.sampler.*` configs
       # Focuses on validating the trace id ratio based ratios
       module SamplerConfigValidator
+        SAMPLING_TARGET_RANGE = (1..120)
+
         @sampler_strategy_warnings = {}
 
         class << self
@@ -41,6 +43,33 @@ module NewRelic
 
           def valid_ratio?(ratio)
             ratio.is_a?(Float) && (0.0..1.0).cover?(ratio)
+          end
+
+          def validate_sampling_target(target_key, fallback)
+            proc do |target|
+              next nil if target.nil?
+              next target if valid_sampling_target?(target)
+
+              unless @sampler_strategy_warnings[target_key]
+                NewRelic::Agent.logger.warn(
+                  "Invalid value for #{target_key} (value: #{target.inspect}). The value must be an " \
+                  "integer between #{SAMPLING_TARGET_RANGE.min} and #{SAMPLING_TARGET_RANGE.max}. " \
+                  "Using #{fallback_description(fallback)} instead."
+                )
+
+                @sampler_strategy_warnings[target_key] = true
+              end
+
+              fallback
+            end
+          end
+
+          def fallback_description(fallback)
+            fallback.nil? ? '`distributed_tracing.sampler.adaptive_sampling_target`' : fallback.inspect
+          end
+
+          def valid_sampling_target?(target)
+            target.is_a?(Integer) && SAMPLING_TARGET_RANGE.cover?(target)
           end
 
           # used for testing

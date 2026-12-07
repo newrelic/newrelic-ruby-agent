@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
     - name: Install Ruby 3.4
-      uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # tag v1.327.0
+      uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # tag v1.345.0
       with:
         ruby-version: 3.4
 
@@ -28,7 +28,7 @@ jobs:
       run: echo "prerelease_tag=$(bundle exec rake newrelic:version:current)-pre" >> $GITHUB_ENV
 
     - name: Make tag
-      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # tag v3.0.3
+      uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # tag v3.0.4
       with:
         tag_name: ${{ env.prerelease_tag }}
         name: ${{ env.prerelease_tag }}

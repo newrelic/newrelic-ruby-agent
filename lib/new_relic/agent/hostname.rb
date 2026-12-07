@@ -62,21 +62,13 @@ module NewRelic
         nil
       end
 
-      # Pass '-f' to the external executable 'hostname' to request the fully
-      # qualified domain name (fqdn). For implementations of 'hostname' that
-      # do not support '-f' (such as the one OpenBSD ships with), fall back
-      # to calling 'hostname' without the '-f'. If both ways of calling
-      # 'hostname' fail, or in a context where 'hostname' is not even
-      # available (within an AWS Lambda function, for example), call the
-      # 'get' method which uses Socket instead of an external executable.
       def self.get_fqdn
-        begin
-          NewRelic::Helper.run_command('hostname -f')
-        rescue NewRelic::CommandRunFailedError
-          NewRelic::Helper.run_command('hostname')
-        end
-      rescue NewRelic::CommandExecutableNotFoundError, NewRelic::CommandRunFailedError => e
-        NewRelic::Agent.logger.debug("#{e.class} - #{e.message}")
+        fqdn = Addrinfo.getaddrinfo(Socket.gethostname, nil, nil, :STREAM, nil, Socket::AI_CANONNAME).first&.canonname
+        return get if fqdn.nil? || fqdn.empty?
+
+        fqdn.dup.force_encoding(Encoding::UTF_8)
+      rescue => e
+        NewRelic::Agent.logger.debug("Unable to resolve fully qualified hostname: #{e.class} - #{e.message}")
         get
       end
 

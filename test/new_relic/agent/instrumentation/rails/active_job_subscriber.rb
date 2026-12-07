@@ -11,7 +11,7 @@ module NewRelic::Agent::Instrumentation
   class RetryStopped < StandardError; end
 
   class TestJob < ActiveJob::Base
-    retry_on RetryMe
+    retry_on RetryMe, wait: 1.hour
     retry_on RetryStopped, attempts: 1
 
     discard_on DiscardMe

@@ -20,7 +20,7 @@ jobs:
       pull-requests: write
     steps:
     - name: Install Ruby 3.4
-      uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # tag v1.327.0
+      uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # tag v1.345.0
       with:
         ruby-version: 3.4
 
@@ -35,10 +35,17 @@ jobs:
     - name: Check if config doc has changed
       id: check_changes
       run: |
-        curl -sf -o published-config-doc.mdx \
-          "https://raw.githubusercontent.com/$DESTINATION_REPO/develop/src/content/docs/apm/agents/ruby-agent/configuration/ruby-agent-configuration.mdx" \
-          || true
-        if [ -f published-config-doc.mdx ] && diff -q ruby-agent-configuration.mdx published-config-doc.mdx > /dev/null 2>&1; then
+        changed=false
+        for page in config-docs/*.mdx; do
+          name=$(basename "$page")
+          curl -sf -o "published-$name" \
+            "https://raw.githubusercontent.com/$DESTINATION_REPO/develop/src/content/docs/apm/agents/ruby-agent/configuration/$name" \
+            || true
+          if [ ! -f "published-$name" ] || ! diff -q "$page" "published-$name" > /dev/null 2>&1; then
+            changed=true
+          fi
+        done
+        if [ "$changed" = false ]; then
           echo "No changes detected in the generated config doc. Skipping branch and PR creation." | tee -a "$GITHUB_STEP_SUMMARY"
           echo "changed=false" >> "$GITHUB_OUTPUT"
         else
@@ -51,7 +58,7 @@ jobs:
       env:
         API_TOKEN_GITHUB: ${{ secrets.NEWRELIC_RUBY_AGENT_BOT_TOKEN }}
       with:
-        source_file: "ruby-agent-configuration.mdx"
+        source_file: "config-docs/."
         destination_repo: ${{ env.DESTINATION_REPO }}
         destination_folder: 'src/content/docs/apm/agents/ruby-agent/configuration'
         user_email: ${{ secrets.EMAIL }}

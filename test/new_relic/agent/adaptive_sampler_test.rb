@@ -57,6 +57,38 @@ module NewRelic
         end
       end
 
+      def test_first_period_samples_up_to_a_non_default_target
+        nr_freeze_process_time
+        sampler = AdaptiveSampler.new(3, 60, follow_server_target: false)
+        100.times { sampler.sampled? }
+
+        assert_equal 3, sampler.stats[:sampled_count]
+      end
+
+      def test_first_period_samples_up_to_a_target_larger_than_ten
+        nr_freeze_process_time
+        sampler = AdaptiveSampler.new(25, 60, follow_server_target: false)
+        100.times { sampler.sampled? }
+
+        assert_equal 25, sampler.stats[:sampled_count]
+      end
+
+      def test_sampler_when_not_following_the_server_target_ignores_sampling_target_changes
+        sampler = AdaptiveSampler.new(7, 60, follow_server_target: false)
+
+        with_config(sampling_target: 55) do
+          assert_equal 7, sampler.instance_variable_get(:@target)
+        end
+      end
+
+      def test_sampler_still_follows_period_changes_when_not_following_the_server_target
+        sampler = AdaptiveSampler.new(7, 60, follow_server_target: false)
+
+        with_config(sampling_target_period_in_seconds: 500) do
+          assert_equal 500, sampler.instance_variable_get(:@period_duration)
+        end
+      end
+
       def test_exponential_backoff_can_be_nonzero_value
         sampler = NewRelic::Agent.instance.adaptive_sampler
         # 19 is the mathematical maximum for a nonzero value for the default @target = 10

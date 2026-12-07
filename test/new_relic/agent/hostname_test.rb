@@ -223,40 +223,44 @@ module NewRelic
         refute_equal '', fqdn
       end
 
-      # 'hostname -f' succeeds
-      def test_get_fqdn_hostname_f
-        stubbed = +'Rivendell.Eriador.MiddleEarth'
-        NewRelic::Helper.stubs('run_command').with('hostname -f').returns(stubbed)
-        fqdn = NewRelic::Agent::Hostname.get_fqdn
+      def test_get_fqdn_returns_canonical_name
+        stub_canonname(+'Rivendell.Eriador.MiddleEarth')
 
-        assert_equal stubbed, fqdn
+        assert_equal 'Rivendell.Eriador.MiddleEarth', NewRelic::Agent::Hostname.get_fqdn
       end
 
-      # 'hostname -f' fails, 'hostname' succeeds
-      def test_get_fqdn_hostname
-        stubbed = +'Lauterbrunnen.Switzerland.Earth'
-        NewRelic::Helper.stubs('run_command').with('hostname -f').raises(NewRelic::CommandRunFailedError)
-        NewRelic::Helper.stubs('run_command').with('hostname').returns(stubbed)
-        fqdn = NewRelic::Agent::Hostname.get_fqdn
+      def test_get_fqdn_converts_to_utf8
+        stub_canonname((+'Rivendell.Eriador').force_encoding(Encoding::ASCII_8BIT))
 
-        assert_equal stubbed, fqdn
+        assert_equal Encoding::UTF_8, NewRelic::Agent::Hostname.get_fqdn.encoding
       end
 
-      # 'hostname -f' and 'hostname' both fail
-      def test_get_fqdn_hostname_fails
-        NewRelic::Helper.stubs('run_command').with('hostname -f').raises(NewRelic::CommandRunFailedError)
-        NewRelic::Helper.stubs('run_command').with('hostname').raises(NewRelic::CommandRunFailedError)
-        fqdn = NewRelic::Agent::Hostname.get_fqdn
+      def test_get_fqdn_falls_back_to_get_when_resolution_fails
+        Addrinfo.stubs(:getaddrinfo).raises(SocketError, 'nodename nor servname provided')
 
-        assert_equal 'Rivendell', fqdn # stubbed in 'setup' above
+        assert_equal 'Rivendell', NewRelic::Agent::Hostname.get_fqdn
       end
 
-      # the 'hostname' executable doesn't even exist
-      def test_get_fqdn_hostname_nonexistent
-        NewRelic::Helper.stubs('run_command').with('hostname -f').raises(NewRelic::CommandExecutableNotFoundError)
-        fqdn = NewRelic::Agent::Hostname.get_fqdn
+      def test_get_fqdn_falls_back_to_get_when_canonname_is_missing
+        [nil, ''].each do |canonname|
+          stub_canonname(canonname)
 
-        assert_equal 'Rivendell', fqdn # stubbed in 'setup' above
+          assert_equal 'Rivendell', NewRelic::Agent::Hostname.get_fqdn
+        end
+      end
+
+      def test_get_fqdn_does_not_spawn_a_child_process
+        stub_canonname(+'Rivendell.Eriador.MiddleEarth')
+        Open3.expects(:capture2e).never
+        Process.expects(:spawn).never
+
+        NewRelic::Agent::Hostname.get_fqdn
+      end
+
+      def stub_canonname(canonname)
+        Addrinfo.stubs(:getaddrinfo)
+          .with('Rivendell', nil, nil, :STREAM, nil, Socket::AI_CANONNAME)
+          .returns([stub(canonname: canonname)])
       end
 
       # end fqdn tests

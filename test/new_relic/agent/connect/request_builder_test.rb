@@ -99,4 +99,22 @@ class NewRelic::Agent::Agent::RequestBuilderTest < Minitest::Test
     refute @request_builder.connect_payload[:settings].keys.detect { |k| excluded.include?(k) },
       "Did not expect the request builder's connect payload to include any excluded config settings"
   end
+
+  def test_connect_settings_nest_the_adaptive_sampling_target
+    with_config(:'distributed_tracing.sampler.adaptive_sampling_target' => 25) do
+      assert_equal 25, nested_adaptive_sampling_target
+    end
+  end
+
+  def test_connect_settings_nest_the_validated_adaptive_sampling_target
+    with_config(:'distributed_tracing.sampler.adaptive_sampling_target' => 500) do
+      assert_equal 10, nested_adaptive_sampling_target
+    end
+  end
+
+  private
+
+  def nested_adaptive_sampling_target
+    @request_builder.connect_payload[:settings]['distributed_tracing']['sampler']['adaptive_sampling_target']
+  end
 end

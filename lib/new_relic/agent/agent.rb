@@ -13,6 +13,7 @@ require 'new_relic/traced_thread'
 require 'new_relic/coerce'
 require 'new_relic/agent/autostart'
 require 'new_relic/agent/harvester'
+require 'new_relic/agent/fork_hook'
 require 'new_relic/agent/health_check'
 require 'new_relic/agent/hostname'
 require 'new_relic/agent/new_relic_service'
@@ -101,16 +102,23 @@ module NewRelic
         @sql_sampler = SqlSampler.new
         @transaction_rules = RulesEngine.new
         @monotonic_gc_profiler = VM::MonotonicGCProfiler.new
-        @adaptive_sampler = AdaptiveSampler.new(Agent.config[:sampling_target],
-          Agent.config[:sampling_target_period_in_seconds])
-        # TODO: update the configs used here to match new sampler-specific options
-        # TODO: Consider refactoring to only create the sampler if 'adaptive' is the sampler's setting
-        @adaptive_sampler_remote_parent_sampled = AdaptiveSampler.new(Agent.config[:sampling_target],
-          Agent.config[:sampling_target_period_in_seconds])
-        @adaptive_sampler_remote_parent_not_sampled = AdaptiveSampler.new(Agent.config[:sampling_target],
-          Agent.config[:sampling_target_period_in_seconds])
+        init_adaptive_samplers
         @serverless_handler = ServerlessHandler.new
         @opentelemetry_bridge = OpenTelemetryBridge.new(@events)
+      end
+
+      def init_adaptive_samplers
+        period = Agent.config[:sampling_target_period_in_seconds]
+        shared = AdaptiveSampler.new(Agent.config[:sampling_target], period)
+        @adaptive_sampler = adaptive_sampler_for(:root, Agent.config[:'distributed_tracing.sampler.root.adaptive.sampling_target'], shared, period)
+        @adaptive_sampler_remote_parent_sampled = adaptive_sampler_for(:remote_parent_sampled, Agent.config[:'distributed_tracing.sampler.remote_parent_sampled.adaptive.sampling_target'], shared, period)
+        @adaptive_sampler_remote_parent_not_sampled = adaptive_sampler_for(:remote_parent_not_sampled, Agent.config[:'distributed_tracing.sampler.remote_parent_not_sampled.adaptive.sampling_target'], shared, period)
+      end
+
+      def adaptive_sampler_for(section, target, shared, period)
+        sampler = target ? AdaptiveSampler.new(target, period, follow_server_target: false, label: section.to_s) : shared
+        NewRelic::Agent.logger.debug("Adaptive sampler for #{section}: #{sampler.label}, target #{sampler.stats[:target]}")
+        sampler
       end
 
       def init_event_handlers

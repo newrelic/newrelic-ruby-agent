@@ -135,14 +135,27 @@ module NewRelic
             raise
           rescue UnrecoverableServerException => e
             NewRelic::Agent.agent&.health_check&.update_status(NewRelic::Agent::HealthCheck::FAILED_TO_CONNECT)
-            NewRelic::Agent.logger.warn('get_agent_commands message was rejected by remote service, discarding. ' \
+            NewRelic::Agent.logger.warn('agent_command_results message was rejected by remote service, discarding. ' \
               'Error: ', e)
           rescue ServerConnectionException => e
             NewRelic::Agent.agent&.health_check&.update_status(NewRelic::Agent::HealthCheck::FAILED_TO_CONNECT)
-            log_remote_unavailable(:get_agent_commands, e)
+            log_remote_unavailable(:agent_command_results, e)
           rescue => e
             NewRelic::Agent.logger.info('Error during check_for_and_handle_agent_commands, will retry later: ', e)
           end
+        end
+
+        def send_agent_settings
+          @service.agent_settings(Agent.config.to_agent_settings_hash)
+        rescue ForceRestartException, ForceDisconnectException
+          raise
+        rescue UnrecoverableServerException => e
+          NewRelic::Agent.logger.warn('agent_settings message was rejected by remote service, discarding. Error: ', e)
+        rescue ServerConnectionException => e
+          NewRelic::Agent.agent&.health_check&.update_status(NewRelic::Agent::HealthCheck::FAILED_TO_CONNECT)
+          log_remote_unavailable(:agent_settings, e)
+        rescue => e
+          NewRelic::Agent.logger.info('Error during send_agent_settings: ', e)
         end
 
         def log_remote_unavailable(endpoint, e)

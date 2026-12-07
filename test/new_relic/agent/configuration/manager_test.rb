@@ -75,6 +75,16 @@ module NewRelic::Agent::Configuration
       refute @manager[:'ai_monitoring.enabled']
     end
 
+    def test_high_security_overrides_server_side_ai_monitoring_basic_telemetry_enabled
+      high_security = HighSecuritySource.new({})
+      server_source = ServerSource.new('agent_config' => {'ai_monitoring.basic_telemetry.enabled' => true})
+
+      @manager.replace_or_add_config(server_source)
+      @manager.replace_or_add_config(high_security)
+
+      refute @manager[:'ai_monitoring.basic_telemetry.enabled']
+    end
+
     def test_identifying_config_source
       hash_source = {:foo => 'foo', :bar => 'default'}
       @manager.add_config_for_testing(hash_source, false)
@@ -177,6 +187,66 @@ module NewRelic::Agent::Configuration
       assert_equal({:one => 1, :two => 2}, @manager.to_collector_hash)
     end
 
+    def test_to_agent_settings_hash_omits_defaults
+      @manager.add_config_for_testing(:app_name => 'my app')
+
+      assert_equal({:app_name => ['my app']}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_includes_explicit_values_that_match_defaults
+      @manager.add_config_for_testing(:capture_params => false)
+
+      assert_equal({:capture_params => false}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_omits_unknown_keys
+      @manager.add_config_for_testing(:capture_params => true, :not_a_real_setting => 'typo')
+
+      assert_equal({:capture_params => true}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_omits_sensitive_settings
+      @manager.add_config_for_testing(
+        :license_key => 'secret',
+        :proxy_host => 'proxy.example.com',
+        :proxy_user => 'user',
+        :proxy_pass => 'password',
+        :proxy_port => 3128
+      )
+
+      assert_equal({:proxy_port => 3128}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_reports_server_values_over_local_config
+      @manager.replace_or_add_config(ManualSource.new(:apdex_t => 0.5, :capture_params => true))
+      @manager.replace_or_add_config(ServerSource.new('apdex_t' => 2.0, 'encoding_key' => 'abc123'))
+
+      assert_equal({:apdex_t => 2.0, :capture_params => true, :encoding_key => 'abc123'}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_reports_transformed_values_as_strings
+      @manager.add_config_for_testing(
+        :'rules.ignore_url_regexes' => ['^/health', 'ping$'],
+        :'strip_exception_messages.allowed_classes' => ['ArgumentError']
+      )
+
+      assert_equal({:'rules.ignore_url_regexes' => ['^/health', 'ping$'],
+                    :'strip_exception_messages.allowed_classes' => ['ArgumentError']},
+        @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_flattens_web_transactions_apdex
+      @manager.replace_or_add_config(ServerSource.new('web_transactions_apdex' => {'WebTransaction/Controller/home' => 1.5}))
+
+      assert_equal({:'web_transactions_apdex.WebTransaction/Controller/home' => 1.5}, @manager.to_agent_settings_hash)
+    end
+
+    def test_to_agent_settings_hash_returns_bare_hash
+      @manager.add_config_for_testing(:capture_params => true)
+
+      assert_instance_of(::Hash, @manager.to_agent_settings_hash)
+    end
+
     def test_config_masks
       NewRelic::Agent::Configuration::MASK_DEFAULTS[:boo] = proc { true }
 
@@ -211,7 +281,7 @@ module NewRelic::Agent::Configuration
       @manager.replace_or_add_config(new_config)
 
       assert_equal 'right', @manager[:test]
-      assert_equal 3, @manager.num_configs_for_testing
+      assert_equal 4, @manager.num_configs_for_testing
     end
 
     def test_registering_a_callback
@@ -292,6 +362,16 @@ module NewRelic::Agent::Configuration
       @manager.add_config_for_testing(:'strip_exception_messages.allowed_classes' => 'LocalJumpError, NonExistentException')
 
       assert_equal [LocalJumpError], @manager[:'strip_exception_messages.allowed_classes']
+    end
+
+    def test_allowed_classes_yaml_list_survives_cache_reset
+      @manager.add_config_for_testing(:'strip_exception_messages.allowed_classes' => %w[ArgumentError KeyError])
+
+      assert_equal [ArgumentError, KeyError], @manager[:'strip_exception_messages.allowed_classes']
+
+      @manager.replace_or_add_config(ServerSource.new({}, @manager))
+
+      assert_equal [ArgumentError, KeyError], @manager[:'strip_exception_messages.allowed_classes']
     end
 
     def test_should_log_when_applying
