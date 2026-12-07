@@ -6,6 +6,21 @@ require 'sidekiq'
 require 'sidekiq/cli'
 require 'newrelic_rpm'
 
+# See: https://github.com/sidekiq/sidekiq/issues/7131
+if RUBY_ENGINE == 'jruby' && Gem::Version.new(Sidekiq::VERSION) >= Gem::Version.new('8.1.8')
+  class Ractor
+    HACK = Object.new
+
+    def self.current
+      HACK
+    end
+
+    def self.main
+      HACK
+    end
+  end
+end
+
 class NRDeadEndJob
   # TODO: MAJOR VERSION - remove this when Sidekiq v5 is no longer supported
   if Sidekiq::VERSION.split('.').first.to_i >= 6
