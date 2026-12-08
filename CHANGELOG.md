@@ -1,5 +1,11 @@
 # New Relic Ruby Agent Release Notes
 
+## dev
+
+- **Bugfix: Stop the Puma stats sampler without raising on SIGTERM**
+
+  With `disable_puma_instrumentation` set to `false`, Puma raised `ThreadError: can't be called from trap context` when it stopped on SIGTERM. Puma stops the sampler from inside its signal handler, where Ruby doesn't allow locking a mutex. The sampler now stops without the lock there.
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
