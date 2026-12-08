@@ -150,8 +150,9 @@ module NewRelic::Agent::Instrumentation
         leaf = socket.peer_cert
         return unless leaf
 
-        address, port = remote_endpoint(socket)
-        host = socket.hostname || address
+        remote = remote_address(socket)
+        port = remote_part(remote, :ip_port)
+        host = socket.hostname || remote_part(remote, :ip_address)
         return if agent_host?(host)
 
         cipher = socket.cipher&.first
@@ -275,11 +276,17 @@ module NewRelic::Agent::Instrumentation
         nil
       end
 
-      def remote_endpoint(socket)
-        remote = socket.to_io.remote_address
-        [remote.ip_address, remote.ip_port]
+      def remote_address(socket)
+        socket.to_io.remote_address
       rescue StandardError
-        [nil, nil]
+        nil
+      end
+
+      # ip_address runs getnameinfo (about 20 us per call), ip_port does not, so read the address only when needed.
+      def remote_part(remote, reader)
+        remote&.public_send(reader)
+      rescue StandardError
+        nil
       end
 
       def distinguished_name(name)

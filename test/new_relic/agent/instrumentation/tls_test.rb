@@ -549,6 +549,22 @@ module NewRelic::Agent::Instrumentation
       end
     end
 
+    def test_the_remote_ip_is_not_resolved_when_sni_names_the_peer
+      remote = mock
+      remote.expects(:ip_port).returns(443)
+      remote.expects(:ip_address).never
+      io = stub(:remote_address => remote)
+
+      enabled do
+        TLS.record_handshake(FakeSocket.new(Fixtures.multi_rdn[:cert], io, 'example.test'))
+
+        conn = recorded(CONNECTION).first
+
+        assert_equal 'example.test', conn['peerHostName']
+        assert_equal 443, conn['peerPort']
+      end
+    end
+
     EdKey = Struct.new(:oid)
 
     # openssl gem 2.1 (Ruby 2.6) has no PKey.generate_key or Ed25519 support, so use a stand-in with the same #oid
