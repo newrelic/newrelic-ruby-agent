@@ -53,7 +53,7 @@ runs:
             "4.0.10": {
               "rails": "norails,rails61,rails70,rails71,rails72,rails80,rails81,railsedge"
             },
-            "4.1.0-preview1": {
+            "4.1.0-preview2": {
               "rails": "rails81,railsedge"
             }
           }
