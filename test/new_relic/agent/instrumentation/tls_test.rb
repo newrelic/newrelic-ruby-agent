@@ -240,13 +240,50 @@ module NewRelic::Agent::Instrumentation
         with_server(multi_rdn_ctx) do |port|
           ssl = client_socket(port, Fixtures.multi_rdn[:cert], max_version: OpenSSL::SSL::TLS1_2_VERSION)
           ssl.connect
+          # The openssl gem bundled with Ruby 2.6 returns a bare PKey::PKey here, with no oid or group to name
+          @group_exposed = ssl.tmp_key.respond_to?(:oid) || ssl.tmp_key.respond_to?(:group)
+          ssl.close
+        end
+
+        skip 'This runtime does not expose the TLS 1.2 key exchange group through tmp_key' unless @group_exposed
+
+        conn = recorded(CONNECTION).first
+
+        assert_equal 'TLSv1.2', conn['protocolVersion']
+        assert_equal 'x25519', conn['keyExchangeGroup']
+      end
+    end
+
+    def test_tls12_p256_handshake_records_secp256r1
+      ctx = multi_rdn_ctx
+      ctx.ecdh_curves = 'prime256v1'
+      enabled do
+        with_server(ctx) do |port|
+          ssl = client_socket(port, Fixtures.multi_rdn[:cert], max_version: OpenSSL::SSL::TLS1_2_VERSION)
+          ssl.connect
           ssl.close
         end
 
         conn = recorded(CONNECTION).first
 
         assert_equal 'TLSv1.2', conn['protocolVersion']
-        assert_equal 'x25519', conn['keyExchangeGroup']
+        assert_equal 'secp256r1', conn['keyExchangeGroup']
+      end
+    end
+
+    def test_key_exchange_group_is_omitted_when_the_runtime_does_not_name_it
+      enabled do
+        with_server(multi_rdn_ctx) do |port|
+          ssl = client_socket(port, Fixtures.multi_rdn[:cert], max_version: OpenSSL::SSL::TLS1_2_VERSION)
+          ssl.stubs(:tmp_key).returns(Object.new)
+          ssl.connect
+          ssl.close
+        end
+
+        conn = recorded(CONNECTION).first
+
+        assert_equal 'TLSv1.2', conn['protocolVersion']
+        refute conn.key?('keyExchangeGroup')
       end
     end
 
@@ -760,17 +797,119 @@ module NewRelic::Agent::Instrumentation
       assert_includes fake.ancestors, TLS::Prepend
     end
 
+    def test_instrumentation_prepends_by_default
+      fake = Class.new
+      with_isolated_dependencies(fake) do
+        with_config(:'tls_instrumentation.enabled' => true) { DependencyDetection.detect! }
+      end
+
+      assert_includes fake.ancestors, TLS::Prepend
+      refute_includes fake.instance_methods, :connect_with_new_relic
+    end
+
+    def test_instrumentation_chains_when_configured
+      fake = Class.new { def connect; end; def connect_nonblock(*); end }
+      with_isolated_dependencies(fake) do
+        with_config(:'tls_instrumentation.enabled' => true, :'instrumentation.tls' => 'chain') { DependencyDetection.detect! }
+      end
+
+      refute_includes fake.ancestors, TLS::Prepend
+      assert_includes fake.instance_methods, :connect_with_new_relic
+      assert_includes fake.instance_methods, :connect_nonblock_with_new_relic
+    end
+
+    def test_instrumentation_is_not_installed_when_instrumentation_tls_is_disabled
+      fake = Class.new
+      with_isolated_dependencies(fake) do
+        with_config(:'tls_instrumentation.enabled' => true, :'instrumentation.tls' => 'disabled') { DependencyDetection.detect! }
+      end
+
+      refute_includes fake.ancestors, TLS::Prepend
+    end
+
+    def test_instrumentation_tls_does_not_enable_the_instrumentation
+      fake = Class.new { def connect; end; def connect_nonblock(*); end }
+      with_isolated_dependencies(fake) do
+        with_config(:'tls_instrumentation.enabled' => false, :'instrumentation.tls' => 'chain') { DependencyDetection.detect! }
+      end
+
+      refute_includes fake.instance_methods, :connect_with_new_relic
+    end
+
+    def test_chained_handshake_records
+      swap_socket(chained_socket)
+      enabled do
+        with_server(chain_ctx) { |port| assert_equal 'ok', https_get(port) }
+
+        assert_equal 1, recorded(CONNECTION).size
+      end
+    end
+
+    def test_chained_connect_nonblock_records_only_once_the_handshake_completes
+      swap_socket(chained_socket)
+      enabled do
+        with_server(multi_rdn_ctx) do |port|
+          ssl = client_socket(port, Fixtures.multi_rdn[:cert])
+          ssl.connect_nonblock(exception: false) until ssl.connect_nonblock(exception: false).equal?(ssl)
+          ssl.close
+        end
+
+        assert_equal 1, recorded(CONNECTION).size
+      end
+    end
+
+    def test_a_library_alias_chaining_after_the_chain_instrumentation_does_not_recurse
+      socket = chained_socket
+      socket.class_eval do
+        alias_method(:connect_without_other, :connect)
+        def connect(*args)
+          connect_without_other(*args)
+        end
+
+        alias_method(:connect_nonblock_without_other, :connect_nonblock)
+        def connect_nonblock(*args, **kwargs)
+          connect_nonblock_without_other(*args, **kwargs)
+        end
+      end
+      swap_socket(socket)
+      enabled do
+        with_server(chain_ctx) { |port| assert_equal 'ok', https_get(port) }
+
+        assert_equal 1, recorded(CONNECTION).size
+      end
+    end
+
+    def test_a_non_main_ractor_is_skipped_before_any_agent_state_is_touched
+      skip 'Ractor requires Ruby 3.0' unless defined?(Ractor)
+
+      Ractor.stubs(:current).returns(Object.new)
+      NewRelic::Agent.expects(:config).never
+      NewRelic::Agent.expects(:logger).never
+      TLS.expects(:describe).never
+
+      assert_nil TLS.record_handshake(FakeSocket.new(Fixtures.multi_rdn[:cert], FakeIO.new(443), 'example.test'))
+    end
+
     private
+
+    def chained_socket
+      chained = Class.new(@original_socket)
+      TLS::Chain.instrument!(chained)
+      chained
+    end
 
     def with_isolated_dependencies(fake_socket)
       original = DependencyDetection.instance_variable_get(:@items)
       DependencyDetection.instance_variable_set(:@items, [])
+      # reset_cache keeps the :unsatisfied/:prepend/:chain values that dependency detection wrote into the cache
+      NewRelic::Agent.config.send(:new_cache)
       OpenSSL::SSL.stub_const(:SSLSocket, fake_socket) do
         load(TLS_FILE)
         yield
       end
     ensure
       DependencyDetection.instance_variable_set(:@items, original)
+      NewRelic::Agent.config.send(:new_cache)
     end
   end
 end

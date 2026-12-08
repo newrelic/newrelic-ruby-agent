@@ -95,6 +95,45 @@ class TLSInstrumentationTest < Minitest::Test
     assert_inventoried
   end
 
+  def test_the_configured_method_installed_the_hook
+    hooked = OpenSSL::SSL::SSLSocket.instance_method(:connect)
+
+    if $instrumentation_method.to_s == 'chain'
+      assert_equal :connect_with_new_relic, hooked.original_name
+    else
+      assert_equal NewRelic::Agent::Instrumentation::TLS::Prepend, hooked.owner
+    end
+  end
+
+  # Alias-chaining over a prepended hook recurses forever, which is why instrumentation.tls has a chain mode.
+  if $instrumentation_method.to_s == 'chain'
+    def test_a_library_alias_chaining_after_the_agent_does_not_recurse
+      socket = OpenSSL::SSL::SSLSocket
+      socket.class_eval do
+        alias_method(:connect_without_other_library, :connect)
+        def connect(*args)
+          connect_without_other_library(*args)
+        end
+
+        alias_method(:connect_nonblock_without_other_library, :connect_nonblock)
+        def connect_nonblock(*args, **kwargs)
+          connect_nonblock_without_other_library(*args, **kwargs)
+        end
+      end
+      http = Net::HTTP.new('127.0.0.1', @port)
+      http.use_ssl = true
+      http.verify_mode = OpenSSL::SSL::VERIFY_NONE
+
+      assert_equal 'ok', http.get('/').body
+      assert_inventoried
+    ensure
+      socket.class_eval do
+        alias_method(:connect, :connect_without_other_library)
+        alias_method(:connect_nonblock, :connect_nonblock_without_other_library)
+      end
+    end
+  end
+
   FakeSocket = Struct.new(:peer_cert) do
     def peer_cert_chain
       [peer_cert]

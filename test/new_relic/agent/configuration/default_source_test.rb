@@ -31,6 +31,10 @@ module NewRelic::Agent::Configuration
       refute setting[:allowed_from_server]
     end
 
+    def test_tls_hook_style_defaults_to_auto
+      assert_equal 'auto', @defaults[:'instrumentation.tls'][:default]
+    end
+
     def test_default_values_have_types
       @defaults.each do |config_setting, config_value|
         refute_nil config_value[:type], "Config setting: #{config_setting}"

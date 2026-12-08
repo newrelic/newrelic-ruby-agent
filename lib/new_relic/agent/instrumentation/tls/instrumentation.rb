@@ -95,6 +95,8 @@ module NewRelic::Agent::Instrumentation
     @counts = Hash.new(0)
     @window_started = nil
 
+    LOAD_RACTOR = defined?(Ractor) ? Ractor.current : nil
+
     class << self
       def subscribe(events)
         events.subscribe(:after_fork) { reset }
@@ -109,6 +111,7 @@ module NewRelic::Agent::Instrumentation
       end
 
       def record_handshake(socket)
+        return if non_main_ractor?
         return unless recording_enabled?
 
         described = describe(socket)
@@ -125,6 +128,12 @@ module NewRelic::Agent::Instrumentation
       end
 
       private
+
+      # Module state and NewRelic::Agent.logger are unreachable from a non-main Ractor, so even the rescue below would
+      # raise. This file loads in the main Ractor, so LOAD_RACTOR is the main one on every Ruby that has Ractor.
+      def non_main_ractor?
+        !LOAD_RACTOR.nil? && !Ractor.current.equal?(LOAD_RACTOR)
+      end
 
       def recording_enabled?
         config = NewRelic::Agent.config

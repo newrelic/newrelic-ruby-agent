@@ -2193,6 +2193,15 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'Controls auto-instrumentation of the Tilt template rendering library at start-up. May be one of: `auto`, `prepend`, `chain`, `disabled`.'
         },
+        :'instrumentation.tls' => {
+          :default => 'auto',
+          :documentation_default => 'auto',
+          :public => true,
+          :type => String,
+          :dynamic_name => true,
+          :allowed_from_server => false,
+          :description => 'Controls how the TLS instrumentation hooks `OpenSSL::SSL::SSLSocket` at start-up. It has no effect unless `tls_instrumentation.enabled` is `true`. May be one of: `auto`, `prepend`, `chain`, `disabled`. Use `chain` if another library aliases `SSLSocket#connect` or `#connect_nonblock` after the agent loads. With `chain`, a library that prepends those methods before the agent loads is the one that breaks, so choose by which pattern your application has.'
+        },
         :'instrumentation.typhoeus' => {
           :default => 'auto',
           :documentation_default => 'auto',
