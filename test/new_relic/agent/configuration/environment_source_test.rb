@@ -30,6 +30,10 @@ module NewRelic::Agent::Configuration
       assert_applied_fixnum 'NEW_RELIC_PORT', 'port'
     end
 
+    def test_tls_instrumentation_is_enabled_from_the_environment
+      assert_applied_boolean('NEW_RELIC_TLS_INSTRUMENTATION_ENABLED', :'tls_instrumentation.enabled', 'true', true)
+    end
+
     def test_environment_symbols_are_applied
       assert_applied_symbol 'NEW_RELIC_DISPATCHER', 'dispatcher'
       assert_applied_symbol 'NEWRELIC_DISPATCHER', 'dispatcher'

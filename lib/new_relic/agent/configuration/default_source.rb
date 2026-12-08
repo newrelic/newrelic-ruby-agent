@@ -606,6 +606,18 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'Defines the maximum number of seconds the agent should spend attempting to connect to the collector.'
         },
+        :'tls_instrumentation.enabled' => {
+          :default => false,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => false,
+          :description => 'If `true`, the agent records `SSLConnectionDetails` and `SSLPeerCertificate` custom events ' \
+            'describing the TLS protocol, cipher suite, key exchange group, and certificate chain negotiated by ' \
+            'outbound `OpenSSL::SSL::SSLSocket` connections. Connections to the New Relic collector and the trace ' \
+            'observer are not recorded. Identical connections are reported once per hour, with at most 100 new events ' \
+            'per type per hour. Requires `custom_insights_events.enabled`. Automatically disabled when high security ' \
+            'mode is enabled.'
+        },
         # Transaction tracer
         :'transaction_tracer.enabled' => {
           :default => true,

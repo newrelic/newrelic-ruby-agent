@@ -43,6 +43,17 @@ module NewRelic
         assert_equal 123, @agent.service.channel_id
       end
 
+      def test_after_fork_notifies_after_fork_subscribers
+        notified = false
+        @agent.events.subscribe(:after_fork) { notified = true }
+        @agent.stubs(:connected?).returns(true)
+        with_config(:monitor_mode => true) do
+          @agent.after_fork
+        end
+
+        assert notified
+      end
+
       def test_after_fork_should_not_collect_environment_report
         with_config(:monitor_mode => true) do
           @agent.stubs(:connected?).returns(true)
