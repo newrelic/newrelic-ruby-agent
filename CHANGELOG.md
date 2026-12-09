@@ -4,11 +4,11 @@
 
 - **Bugfix: Errors while applying configuration no longer prevent the agent from starting**
 
-  If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#TBD](https://github.com/newrelic/newrelic-ruby-agent/pull/TBD)
+  If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#3762](https://github.com/newrelic/newrelic-ruby-agent/pull/3762)
 
 - **Bugfix: Reported configuration shows the event harvest limits in use**
 
-  When an event harvest limit, such as `transaction_events.max_samples_stored`, was set with an environment variable, the configuration the agent reports to New Relic showed that value instead of the limit sent by the server, which is the one the agent uses. The agent now reports the limit in use. [PR#TBD](https://github.com/newrelic/newrelic-ruby-agent/pull/TBD)
+  When an event harvest limit, such as `transaction_events.max_samples_stored`, was set with an environment variable, the configuration the agent reports to New Relic showed that value instead of the limit sent by the server, which is the one the agent uses. The agent now reports the limit in use. [PR#3762](https://github.com/newrelic/newrelic-ruby-agent/pull/3762)
 
 - **Bugfix: Environment variables are no longer overridden by server-side configuration**
 
