@@ -1,5 +1,11 @@
 # New Relic Ruby Agent Release Notes
 
+## dev
+
+- **Bugfix: Components use the configuration value the agent reports**
+
+  When a lower-precedence source, such as the configuration New Relic sends at connect, set a value that a higher-precedence source, such as an environment variable, had already set, components that cache configuration received the lower-precedence value. The agent reported one value while components like the adaptive sampler and the error filter used another. Components now always receive the effective value. Event harvest limits sent by New Relic still apply to the event buffers. Thank you to [@zmalone](https://github.com/zmalone) for this contribution. [PR#3753](https://github.com/newrelic/newrelic-ruby-agent/pull/3753)
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
