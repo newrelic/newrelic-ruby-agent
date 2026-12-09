@@ -6,6 +6,10 @@
 
   If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#TBD](https://github.com/newrelic/newrelic-ruby-agent/pull/TBD)
 
+- **Bugfix: Reported configuration shows the event harvest limits in use**
+
+  When an event harvest limit, such as `transaction_events.max_samples_stored`, was set with an environment variable, the configuration the agent reports to New Relic showed that value instead of the limit sent by the server, which is the one the agent uses. The agent now reports the limit in use. [PR#TBD](https://github.com/newrelic/newrelic-ruby-agent/pull/TBD)
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**

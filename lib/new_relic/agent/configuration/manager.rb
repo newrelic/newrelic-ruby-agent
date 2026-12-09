@@ -395,10 +395,19 @@ module NewRelic
           settings = explicitly_set_keys.each_with_object({}) do |key, hash|
             next if DEFAULTS.dig(key, :exclude_from_reported_settings)
 
-            hash[key] = reportable_value(self[key])
+            hash[key] = reportable_value(server_harvest_limit(key) || self[key])
           end
 
           DottedHash.new(apply_mask(settings)).to_hash
+        end
+
+        def server_harvest_limit(key)
+          return unless HARVEST_LIMIT_KEYS.include?(key) && @server_source&.key?(key)
+
+          evaluate_and_apply_transformations(key, @server_source[key], config_category(ServerSource))
+        rescue => e
+          NewRelic::Agent.logger.debug("Error evaluating server harvest limit for key '#{key}': #{e}")
+          nil
         end
 
         MALFORMED_LABELS_WARNING = 'Skipping malformed labels configuration'
