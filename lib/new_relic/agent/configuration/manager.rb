@@ -331,7 +331,7 @@ module NewRelic
           @callbacks[key].each do |callback|
             callback.call(value)
           rescue => e
-            NewRelic::Agent.logger.warn("Error invoking callback for key '#{key}': #{e}")
+            NewRelic::Agent.logger.warn("Error invoking callback for key '#{key}'", e)
           end
         end
 

@@ -376,7 +376,7 @@ module NewRelic::Agent::Configuration
       @manager.register_callback(:sampling_target) { |value| raise 'boom' if value == 7 }
       @manager.register_callback(:sampling_target) { |value| observed_value = value }
       server_source = ServerSource.new('sampling_target' => 7)
-      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/sampling_target.*boom/))
+      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/sampling_target/), instance_of(RuntimeError))
       @manager.expects(:notify_server_source_added)
 
       @manager.replace_or_add_config(server_source)
