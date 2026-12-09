@@ -1,5 +1,11 @@
 # New Relic Ruby Agent Release Notes
 
+## dev
+
+- **Bugfix: Errors while applying configuration no longer prevent the agent from starting**
+
+  If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#TBD](https://github.com/newrelic/newrelic-ruby-agent/pull/TBD)
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**

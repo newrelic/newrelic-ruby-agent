@@ -123,7 +123,7 @@ module NewRelic
 
           reset_cache
           previous_values.each do |key, previous_value|
-            @callbacks[key].each { |proc| proc.call(@cache[key]) } if @cache[key] != previous_value
+            call_callbacks(key, @cache[key]) if @cache[key] != previous_value
           end
           log_config(:add, source)
 
@@ -322,14 +322,16 @@ module NewRelic
 
             evaluated_cache = @cache[key]
             if evaluated_cache != evaluated_source
-              @callbacks[key].each do |proc|
-                if direction == :add
-                  proc.call(evaluated_source)
-                else
-                  proc.call(evaluated_cache)
-                end
-              end
+              call_callbacks(key, direction == :add ? evaluated_source : evaluated_cache)
             end
+          end
+        end
+
+        def call_callbacks(key, value)
+          @callbacks[key].each do |callback|
+            callback.call(value)
+          rescue => e
+            NewRelic::Agent.logger.warn("Error invoking callback for key '#{key}': #{e}")
           end
         end
 

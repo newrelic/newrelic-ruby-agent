@@ -360,6 +360,19 @@ module NewRelic::Agent::Configuration
       end
     end
 
+    def test_raising_callback_does_not_stop_other_callbacks_or_configuration
+      observed_value = nil
+      @manager.register_callback(:sampling_target) { |value| raise 'boom' if value == 7 }
+      @manager.register_callback(:sampling_target) { |value| observed_value = value }
+      server_source = ServerSource.new('sampling_target' => 7)
+      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/sampling_target.*boom/))
+      @manager.expects(:notify_server_source_added)
+
+      @manager.replace_or_add_config(server_source)
+
+      assert_equal 7, observed_value
+    end
+
     def test_finished_configuring
       @manager.add_config_for_testing(:layer => 'yo')
 
