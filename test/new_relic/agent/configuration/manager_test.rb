@@ -224,6 +224,17 @@ module NewRelic::Agent::Configuration
       assert_equal({:apdex_t => 2.0, :capture_params => true, :encoding_key => 'abc123'}, @manager.to_agent_settings_hash)
     end
 
+    def test_to_agent_settings_hash_reports_server_harvest_limit_over_higher_precedence_source
+      with_environment('NEW_RELIC_TRANSACTION_EVENTS_MAX_SAMPLES_STORED' => '1200') do
+        @manager.replace_or_add_config(EnvironmentSource.new)
+        @manager.replace_or_add_config(ServerSource.new(
+          'event_harvest_config' => {'report_period_ms' => 5000, 'harvest_limits' => {'analytic_event_data' => 100}}
+        ))
+
+        assert_equal 100, @manager.to_agent_settings_hash[:'transaction_events.max_samples_stored']
+      end
+    end
+
     def test_to_agent_settings_hash_reports_transformed_values_as_strings
       @manager.add_config_for_testing(
         :'rules.ignore_url_regexes' => ['^/health', 'ping$'],
@@ -358,6 +369,19 @@ module NewRelic::Agent::Configuration
 
         assert_equal 100, observed_value
       end
+    end
+
+    def test_raising_callback_does_not_stop_other_callbacks_or_configuration
+      observed_value = nil
+      @manager.register_callback(:sampling_target) { |value| raise 'boom' if value == 7 }
+      @manager.register_callback(:sampling_target) { |value| observed_value = value }
+      server_source = ServerSource.new('sampling_target' => 7)
+      NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/sampling_target/), instance_of(RuntimeError))
+      @manager.expects(:notify_server_source_added)
+
+      @manager.replace_or_add_config(server_source)
+
+      assert_equal 7, observed_value
     end
 
     def test_finished_configuring

@@ -123,7 +123,7 @@ module NewRelic
 
           reset_cache
           previous_values.each do |key, previous_value|
-            @callbacks[key].each { |proc| proc.call(@cache[key]) } if @cache[key] != previous_value
+            call_callbacks(key, @cache[key]) if @cache[key] != previous_value
           end
           log_config(:add, source)
 
@@ -322,14 +322,16 @@ module NewRelic
 
             evaluated_cache = @cache[key]
             if evaluated_cache != evaluated_source
-              @callbacks[key].each do |proc|
-                if direction == :add
-                  proc.call(evaluated_source)
-                else
-                  proc.call(evaluated_cache)
-                end
-              end
+              call_callbacks(key, direction == :add ? evaluated_source : evaluated_cache)
             end
+          end
+        end
+
+        def call_callbacks(key, value)
+          @callbacks[key].each do |callback|
+            callback.call(value)
+          rescue => e
+            NewRelic::Agent.logger.warn("Error invoking callback for key '#{key}'", e)
           end
         end
 
@@ -393,10 +395,19 @@ module NewRelic
           settings = explicitly_set_keys.each_with_object({}) do |key, hash|
             next if DEFAULTS.dig(key, :exclude_from_reported_settings)
 
-            hash[key] = reportable_value(self[key])
+            hash[key] = reportable_value(server_harvest_limit(key) || self[key])
           end
 
           DottedHash.new(apply_mask(settings)).to_hash
+        end
+
+        def server_harvest_limit(key)
+          return unless HARVEST_LIMIT_KEYS.include?(key) && @server_source&.key?(key)
+
+          evaluate_and_apply_transformations(key, @server_source[key], config_category(ServerSource))
+        rescue => e
+          NewRelic::Agent.logger.debug("Error evaluating server harvest limit for key '#{key}': #{e}")
+          nil
         end
 
         MALFORMED_LABELS_WARNING = 'Skipping malformed labels configuration'
