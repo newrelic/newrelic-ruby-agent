@@ -303,6 +303,20 @@ module NewRelic
         end
       end
 
+      # Puma stops the sampler from inside its SIGTERM trap.
+      def test_stop_inside_a_signal_trap_ends_the_sampling_loop
+        skip 'relies on CRuby signal trap semantics' if NewRelic::LanguageSupport.jruby?
+
+        NewRelic::Agent.stub(:after_fork, ->(*) {}) do
+          sampler = PumaStatsSampler.new(FakeLauncher.new(SINGLE_STATS))
+          thread = Thread.new { sampler.start }
+          sleep(0.01) until thread.stop?
+
+          assert_equal :stopped, stop_inside_signal_trap(sampler)
+          assert thread.join(5), 'expected the sampling loop to exit promptly after #stop'
+        end
+      end
+
       # --- master reporting thread -------------------------------------------
 
       # The forced-reporting behavior is exercised directly rather than through
@@ -493,6 +507,21 @@ module NewRelic
 
       def thread_completes?(timeout = 5, &block)
         Thread.new(&block).join(timeout)
+      end
+
+      def stop_inside_signal_trap(sampler)
+        result = nil
+        previous = trap('USR2') do
+          sampler.stop
+          result = :stopped
+        rescue ThreadError => e
+          result = e
+        end
+        Process.kill('USR2', Process.pid)
+        sleep(0.01) until result
+        result
+      ensure
+        trap('USR2', previous || 'DEFAULT')
       end
     end
   end

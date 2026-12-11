@@ -2,6 +2,10 @@
 
 ## dev
 
+- **Bugfix: Stop the Puma stats sampler without raising on SIGTERM**
+
+  With `disable_puma_instrumentation` set to `false`, Puma raised `ThreadError: can't be called from trap context` when it stopped on SIGTERM. Puma stops the sampler from inside its signal handler, where Ruby doesn't allow locking a mutex. The sampler now stops without the lock there.
+
 - **Bugfix: Errors while applying configuration no longer prevent the agent from starting**
 
   If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#3762](https://github.com/newrelic/newrelic-ruby-agent/pull/3762)

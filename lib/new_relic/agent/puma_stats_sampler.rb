@@ -98,14 +98,20 @@ module NewRelic
       # Thread-safe: #stop runs on the Puma event thread, #start on the
       # background thread.
       def stop
-        @lock.synchronize do
-          @running = false
-          @stopped = true
-          @stop_signal.signal
-        end
+        @lock.synchronize { request_stop }
+      rescue ThreadError
+        # Puma calls this from its SIGTERM trap, where CRuby forbids locking. Puma is shutting down,
+        # so the loop noticing the stop late is harmless.
+        request_stop
       end
 
       private
+
+      def request_stop
+        @running = false
+        @stopped = true
+        @stop_signal.signal
+      end
 
       def sample
         metrics = fetch_metrics
