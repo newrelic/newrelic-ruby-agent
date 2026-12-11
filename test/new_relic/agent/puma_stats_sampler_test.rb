@@ -310,10 +310,36 @@ module NewRelic
         NewRelic::Agent.stub(:after_fork, ->(*) {}) do
           sampler = PumaStatsSampler.new(FakeLauncher.new(SINGLE_STATS))
           thread = Thread.new { sampler.start }
-          sleep(0.01) until thread.stop?
+          wait_until { thread.stop? }
 
           assert_equal :stopped, stop_inside_signal_trap(sampler)
           assert thread.join(5), 'expected the sampling loop to exit promptly after #stop'
+        end
+      end
+
+      def test_start_after_stop_inside_a_signal_trap_returns_immediately
+        skip 'relies on CRuby signal trap semantics' if NewRelic::LanguageSupport.jruby?
+
+        NewRelic::Agent.stub(:after_fork, ->(*) {}) do
+          sampler = PumaStatsSampler.new(FakeLauncher.new(SINGLE_STATS))
+
+          assert_equal :stopped, stop_inside_signal_trap(sampler)
+          assert thread_completes? { sampler.start }, 'start should not loop after a prior stop'
+          assert_metrics_not_recorded('Ruby/Puma/running')
+        end
+      end
+
+      def test_stop_without_the_lock_when_locking_raises
+        NewRelic::Agent.stub(:after_fork, ->(*) {}) do
+          sampler = PumaStatsSampler.new(FakeLauncher.new(SINGLE_STATS))
+          lock = sampler.instance_variable_get(:@lock)
+
+          lock.stub(:synchronize, ->(*) { raise ThreadError, "can't be called from trap context" }) do
+            sampler.stop
+          end
+
+          assert thread_completes? { sampler.start }, 'start should not loop after a prior stop'
+          assert_metrics_not_recorded('Ruby/Puma/running')
         end
       end
 
@@ -509,6 +535,14 @@ module NewRelic
         Thread.new(&block).join(timeout)
       end
 
+      def wait_until(timeout = 5)
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+        until yield
+          flunk('timed out waiting for condition') if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+          sleep(0.01)
+        end
+      end
+
       def stop_inside_signal_trap(sampler)
         result = nil
         previous = trap('USR2') do
@@ -518,7 +552,7 @@ module NewRelic
           result = e
         end
         Process.kill('USR2', Process.pid)
-        sleep(0.01) until result
+        wait_until { result }
         result
       ensure
         trap('USR2', previous || 'DEFAULT')
