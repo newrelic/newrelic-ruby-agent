@@ -6,6 +6,18 @@
 
   With `disable_puma_instrumentation` set to `false`, Puma raised `ThreadError: can't be called from trap context` when it stopped on SIGTERM. Puma stops the sampler from inside its signal handler, where Ruby doesn't allow locking a mutex. The sampler now stops without the lock there.
 
+- **Bugfix: Errors while applying configuration no longer prevent the agent from starting**
+
+  If the agent hit an error while applying a configuration change, it could stop configuring and never begin reporting data. The agent now logs the error and continues. [PR#3762](https://github.com/newrelic/newrelic-ruby-agent/pull/3762)
+
+- **Bugfix: Reported configuration shows the event harvest limits in use**
+
+  When an event harvest limit, such as `transaction_events.max_samples_stored`, was set with an environment variable, the configuration the agent reports to New Relic showed that value instead of the limit sent by the server, which is the one the agent uses. The agent now reports the limit in use. [PR#3762](https://github.com/newrelic/newrelic-ruby-agent/pull/3762)
+
+- **Bugfix: Environment variables are no longer overridden by server-side configuration**
+
+  Environment variables take precedence over configuration sent by New Relic's server, but some settings, such as those used by the adaptive sampler and error filter, could still use the server's value. The agent now uses the environment variable's value. Event harvest limits, such as `transaction_events.max_samples_stored`, are unchanged and intentionally continue to use the limits sent by the server. Thank you to [@zmalone](https://github.com/zmalone) for this contribution. [PR#3753](https://github.com/newrelic/newrelic-ruby-agent/pull/3753)
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**
