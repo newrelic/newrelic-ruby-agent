@@ -606,6 +606,18 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'Defines the maximum number of seconds the agent should spend attempting to connect to the collector.'
         },
+        :'tls_instrumentation.enabled' => {
+          :default => false,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => false,
+          :description => 'If `true`, the agent records `SSLConnectionDetails` and `SSLPeerCertificate` custom events ' \
+            'describing the TLS protocol, cipher suite, key exchange group, and certificate chain negotiated by ' \
+            'outbound `OpenSSL::SSL::SSLSocket` connections. Connections to the New Relic collector and the trace ' \
+            'observer are not recorded. Identical connections are reported once per hour, with at most 100 new events ' \
+            'per type per hour. Requires `custom_insights_events.enabled`. Automatically disabled when high security ' \
+            'mode is enabled.'
+        },
         # Transaction tracer
         :'transaction_tracer.enabled' => {
           :default => true,
@@ -2180,6 +2192,15 @@ module NewRelic
           :dynamic_name => true,
           :allowed_from_server => false,
           :description => 'Controls auto-instrumentation of the Tilt template rendering library at start-up. May be one of: `auto`, `prepend`, `chain`, `disabled`.'
+        },
+        :'instrumentation.tls' => {
+          :default => 'auto',
+          :documentation_default => 'auto',
+          :public => true,
+          :type => String,
+          :dynamic_name => true,
+          :allowed_from_server => false,
+          :description => 'Controls how the TLS instrumentation hooks `OpenSSL::SSL::SSLSocket` at start-up. It has no effect unless `tls_instrumentation.enabled` is `true`. May be one of: `auto`, `prepend`, `chain`, `disabled`. Use `chain` if another library aliases `SSLSocket#connect` or `#connect_nonblock` after the agent loads. With `chain`, a library that prepends those methods before the agent loads is the one that breaks, so choose by which pattern your application has.'
         },
         :'instrumentation.typhoeus' => {
           :default => 'auto',
