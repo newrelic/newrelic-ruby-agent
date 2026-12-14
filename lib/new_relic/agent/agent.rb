@@ -245,6 +245,7 @@ module NewRelic
           # Clear out locks and stats left over from parent process
           reset_objects_with_locks
           drop_buffered_data
+          @events.notify(:after_fork)
 
           # Ahead of setup_and_start_agent: a connect on the worker thread it spawns applies
           # server-side config, which can start a session this call would then tear down.

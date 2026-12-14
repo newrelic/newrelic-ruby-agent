@@ -19,6 +19,22 @@ module NewRelic::Agent::Configuration
       end
     end
 
+    def test_tls_instrumentation_is_off_by_default
+      refute @defaults[:'tls_instrumentation.enabled'][:default]
+      refute NewRelic::Agent.config[:'tls_instrumentation.enabled']
+    end
+
+    def test_tls_instrumentation_is_public_and_not_server_configurable
+      setting = @defaults[:'tls_instrumentation.enabled']
+
+      assert setting[:public]
+      refute setting[:allowed_from_server]
+    end
+
+    def test_tls_hook_style_defaults_to_auto
+      assert_equal 'auto', @defaults[:'instrumentation.tls'][:default]
+    end
+
     def test_default_values_have_types
       @defaults.each do |config_setting, config_value|
         refute_nil config_value[:type], "Config setting: #{config_setting}"

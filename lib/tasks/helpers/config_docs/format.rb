@@ -41,7 +41,8 @@ module Format
     'slow_sql' => 'Slow SQL [#slow-sql]',
     'custom_insights_events' => 'Custom Events [#custom-events]',
     'ai_monitoring' => 'AI Monitoring [#ai-monitoring]',
-    'opentelemetry' => 'OpenTelemetry [#opentelemetry]'
+    'opentelemetry' => 'OpenTelemetry [#opentelemetry]',
+    'tls_instrumentation' => 'TLS Instrumentation [#tls-instrumentation]'
   }
 
   ERRORS_INBOX_SECTION = <<~ERRORS_INBOX
@@ -137,7 +138,7 @@ module Format
       intro: 'Configure miscellaneous Ruby agent settings including transaction events, audit log, autostart behavior, cloud integration, instrumentation controls, security agent, serverless mode, Sidekiq, and utilization detection.',
       table_label: 'Other settings',
       table_summary: 'Transaction events, audit log, autostart, cloud integration, Sidekiq, serverless, and more',
-      sections: %w[transaction_events audit_log autostart cloud code_level_metrics custom_attributes custom_insights_events datastore_tracer disabling elasticsearch heroku instrumentation message_tracer mongo opensearch opentelemetry process_host profiling puma rake rules security serverless_mode sidekiq strip_exception_messages stripe thread_profiler utilization]
+      sections: %w[transaction_events audit_log autostart cloud code_level_metrics custom_attributes custom_insights_events datastore_tracer disabling elasticsearch heroku instrumentation message_tracer mongo opensearch opentelemetry process_host profiling puma rake rules security serverless_mode sidekiq strip_exception_messages stripe thread_profiler tls_instrumentation utilization]
     }
   ].freeze
 

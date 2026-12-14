@@ -22,6 +22,7 @@ module NewRelic
             :'ai_monitoring.enabled' => false,
             :'ai_monitoring.basic_telemetry.enabled' => false,
             :'profiling.enabled' => false,
+            :'tls_instrumentation.enabled' => false,
             :'custom_insights_events.enabled' => false,
             :'strip_exception_messages.enabled' => true
           })
