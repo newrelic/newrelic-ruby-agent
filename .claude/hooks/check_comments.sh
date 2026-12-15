@@ -17,6 +17,15 @@ fi
 cd "$REPO_ROOT"
 
 DIFF="$(git diff HEAD --unified=2 -- '*.rb' 2>/dev/null || true)"
+
+# Drop any run of added comment lines that contains a YARD tag (`# @param`, `# @api`,
+# `# @!scope`, ...): public API docs are exempt, and the judge can't be trusted to skip them.
+DIFF="$(echo "$DIFF" | awk '
+  function flush() { if (!yard) printf "%s", buf; buf = ""; yard = 0 }
+  /^\+[[:space:]]*#/ { buf = buf $0 "\n"; if ($0 ~ /^\+[[:space:]]*#[[:space:]]*@/) yard = 1; next }
+  { flush(); print }
+  END { flush() }
+')"
 if [ -z "$DIFF" ]; then
   exit 0
 fi
@@ -71,6 +80,9 @@ $DIFF"
 # CLAUDE_COMMENT_CHECK_RUNNING guard at the top of this script instead.
 RESULT="$(CLAUDE_COMMENT_CHECK_RUNNING=1 claude -p "$PROMPT" 2>/dev/null || true)"
 RESULT="$(echo "$RESULT" | sed -e 's/^```json//' -e 's/^```//' -e 's/```$//')"
+
+# The judge sometimes lists exempt comments with an "ignore"/"no change" reason; only real verdicts count.
+RESULT="$(echo "$RESULT" | jq -c '.violations |= map(select(.reason | test("^\\s*(remove|shorten)"; "i")))' 2>/dev/null || echo "$RESULT")"
 
 VIOLATION_COUNT="$(echo "$RESULT" | jq -r '.violations | length' 2>/dev/null || echo "0")"
 
