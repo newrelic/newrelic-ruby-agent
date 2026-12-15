@@ -3,6 +3,10 @@
 # the turn from ending if any offenses are reported.
 set -euo pipefail
 
+if ! bash "$(dirname "$0")/session_made_edits.sh"; then
+  exit 0
+fi
+
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -z "$REPO_ROOT" ]; then
   exit 0
