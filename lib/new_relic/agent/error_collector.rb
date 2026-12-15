@@ -250,7 +250,7 @@ module NewRelic
 
         options.merge!(segment.llm_event.error_attributes(exception)) if segment.llm_event
 
-        segment.set_noticed_error(create_noticed_error(exception, options))
+        segment.set_noticed_error(create_noticed_error(exception, options, skip_stack_trace_filter: true))
         exception
       rescue => e
         ::NewRelic::Agent.logger.warn("Failure when capturing segment error '#{exception}':", e)
@@ -304,7 +304,7 @@ module NewRelic
         end
       end
 
-      def create_noticed_error(exception, options)
+      def create_noticed_error(exception, options, skip_stack_trace_filter: false)
         error_metric = options.delete(:metric) || NewRelic::EMPTY_STR
 
         noticed_error = NewRelic::NoticedError.new(error_metric, exception)
@@ -315,7 +315,7 @@ module NewRelic
         noticed_error.file_name = sense_method(exception, :file_name)
         noticed_error.line_number = sense_method(exception, :line_number)
         stack_trace = extract_stack_trace(exception)
-        stack_trace = filter_stack_trace(stack_trace) unless options.delete(:skip_stack_trace_filter)
+        stack_trace = filter_stack_trace(stack_trace) unless skip_stack_trace_filter
         noticed_error.stack_trace = truncate_trace(stack_trace)
 
         noticed_error.expected = !!options.delete(:expected) || expected?(exception) # rubocop:disable Style/DoubleNegation
@@ -356,7 +356,7 @@ module NewRelic
         return trace unless trace.is_a?(Array)
 
         filtered = apply_stack_trace_filter(trace)
-        return trace if filtered.nil? || (filtered.respond_to?(:empty?) && filtered.empty?)
+        return trace if filtered.nil? || filtered == NewRelic::EMPTY_ARRAY
 
         unless filtered.is_a?(Array) && filtered.all?(String)
           stack_trace_filter_failed("returned #{filtered.class}, expected Array of Strings")
@@ -364,16 +364,16 @@ module NewRelic
         end
 
         filtered
-      rescue StandardError => e
+      rescue StandardError, ScriptError, SystemStackError => e
         stack_trace_filter_failed("#{e.class}: #{e.message}")
         trace
       end
 
       def apply_stack_trace_filter(trace)
         if (filter = NewRelic::Agent.stack_trace_filter)
-          filter.call(trace.dup)
+          filter.call(trace.map(&:dup))
         elsif (cleaner = framework_backtrace_cleaner)
-          cleaner.clean(trace.dup)
+          cleaner.clean(trace.map(&:dup))
         end
       end
 

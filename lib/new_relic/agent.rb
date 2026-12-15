@@ -467,7 +467,7 @@ module NewRelic
     # `error_collector.max_backtrace_frames`.
     #
     # The full backtrace is reported instead if the proc returns nil or an
-    # empty Array, raises an error, or returns anything else other than an array of strings..
+    # empty Array, raises an error, or returns anything other than an Array of Strings.
     #
     # Calling this again replaces the previous proc. A proc set here takes
     # precedence over `error_collector.apply_backtrace_cleaner`. The error

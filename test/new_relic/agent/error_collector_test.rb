@@ -833,6 +833,40 @@ module NewRelic::Agent
         assert_equal %w[a.rb b.rb], error.backtrace
       end
 
+      def test_stack_trace_filter_editing_frames_in_place_does_not_change_exception_backtrace
+        error = error_with_backtrace(%w[/root/a.rb /root/b.rb])
+
+        with_stack_trace_filter(->(frames) { frames.each { |frame| frame.sub!('/root', '') } }) do
+          assert_equal %w[/a.rb /b.rb], noticed_stack_trace(error)
+        end
+
+        assert_equal %w[/root/a.rb /root/b.rb], error.backtrace
+      end
+
+      def test_stack_trace_filter_runs_once_per_error_in_a_transaction
+        calls = 0
+        filter = lambda do |frames|
+          calls += 1
+          frames
+        end
+        with_stack_trace_filter(filter) do
+          in_transaction do
+            NewRelic::Agent.notice_error(error_with_backtrace(%w[a.rb b.rb]))
+          end
+        end
+
+        assert_equal 1, calls
+      end
+
+      def test_skip_stack_trace_filter_passed_to_notice_error_is_a_custom_attribute
+        with_stack_trace_filter(->(frames) { frames.first(1) }) do
+          noticed = @error_collector.create_noticed_error(error_with_backtrace(%w[a.rb b.rb]), {skip_stack_trace_filter: true})
+
+          assert_equal %w[a.rb], noticed.stack_trace
+          assert noticed.attributes_from_notice_error[:skip_stack_trace_filter]
+        end
+      end
+
       def test_stack_trace_filter_empty_or_nil_result_reports_unfiltered_trace_without_failure
         [nil, []].each do |result|
           with_stack_trace_filter(->(_frames) { result }) do
@@ -846,7 +880,16 @@ module NewRelic::Agent
       end
 
       def test_stack_trace_filter_failures_report_unfiltered_trace_and_warn_once
-        [->(_frames) { raise 'oops' }, ->(_frames) { 'a.rb' }, ->(frames) { frames + [1] }].each do |filter|
+        failing_filters = [
+          ->(_frames) { raise 'oops' },
+          ->(_frames) { raise SystemStackError },
+          ->(_frames) { raise NotImplementedError },
+          ->(_frames) { 'a.rb' },
+          ->(_frames) { '' },
+          ->(_frames) { {} },
+          ->(frames) { frames + [1] }
+        ]
+        failing_filters.each do |filter|
           NewRelic::Agent.instance.stats_engine.reset!
           with_stack_trace_filter(filter) do
             ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Stack trace filter failed/)).once
@@ -870,14 +913,18 @@ module NewRelic::Agent
 
       def test_error_group_callback_receives_unfiltered_backtrace
         seen = nil
-        NewRelic::Agent.instance_variable_set(:@error_group_callback, ->(hash) { seen = hash[:error].backtrace && 'group' })
+        callback = lambda do |hash|
+          seen = hash[:error].backtrace.dup
+          'group'
+        end
+        NewRelic::Agent.instance_variable_set(:@error_group_callback, callback)
         error = error_with_backtrace(%w[gem/x.rb app/a.rb])
+
         with_stack_trace_filter(->(frames) { frames.grep(/app/) }) do
-          noticed_stack_trace(error)
+          assert_equal %w[app/a.rb], noticed_stack_trace(error)
         end
 
-        assert_equal 'group', seen
-        assert_equal %w[gem/x.rb app/a.rb], error.backtrace
+        assert_equal %w[gem/x.rb app/a.rb], seen
       ensure
         NewRelic::Agent.instance_variable_set(:@error_group_callback, nil)
       end
