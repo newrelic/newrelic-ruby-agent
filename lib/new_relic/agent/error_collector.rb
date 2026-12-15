@@ -15,6 +15,8 @@ module NewRelic
       # memory and data retention
       MAX_ERROR_QUEUE_LENGTH = 20
       EXCEPTION_TAG_IVAR = :'@__nr_seen_exception'
+      STACK_TRACE_FILTER_FAILURE_METRIC = 'Supportability/StackTraceFilter/Failure'
+      FRAMEWORK_FILTER_ENABLED_METRIC = 'Supportability/StackTraceFilter/FrameworkFilter/Enabled'
 
       attr_reader :error_trace_aggregator, :error_event_aggregator
 
@@ -31,6 +33,12 @@ module NewRelic
         ].each do |w|
           Agent.config.register_callback(:"error_collector.#{w}") do |value|
             @error_filter.load_from_config(w, value)
+          end
+        end
+
+        events.subscribe(:initial_configuration_complete) do
+          if Agent.config[:'error_collector.apply_backtrace_cleaner']
+            NewRelic::Agent.record_metric_once(FRAMEWORK_FILTER_ENABLED_METRIC)
           end
         end
       end
@@ -306,7 +314,9 @@ module NewRelic
 
         noticed_error.file_name = sense_method(exception, :file_name)
         noticed_error.line_number = sense_method(exception, :line_number)
-        noticed_error.stack_trace = truncate_trace(extract_stack_trace(exception))
+        stack_trace = extract_stack_trace(exception)
+        stack_trace = filter_stack_trace(stack_trace) unless options.delete(:skip_stack_trace_filter)
+        noticed_error.stack_trace = truncate_trace(stack_trace)
 
         noticed_error.expected = !!options.delete(:expected) || expected?(exception) # rubocop:disable Style/DoubleNegation
 
@@ -341,6 +351,53 @@ module NewRelic
       end
 
       private
+
+      def filter_stack_trace(trace)
+        return trace unless trace.is_a?(Array)
+
+        filtered = apply_stack_trace_filter(trace)
+        return trace if filtered.nil? || (filtered.respond_to?(:empty?) && filtered.empty?)
+
+        unless filtered.is_a?(Array) && filtered.all?(String)
+          stack_trace_filter_failed("returned #{filtered.class}, expected Array of Strings")
+          return trace
+        end
+
+        filtered
+      rescue StandardError => e
+        stack_trace_filter_failed("#{e.class}: #{e.message}")
+        trace
+      end
+
+      def apply_stack_trace_filter(trace)
+        if (filter = NewRelic::Agent.stack_trace_filter)
+          filter.call(trace.dup)
+        elsif (cleaner = framework_backtrace_cleaner)
+          cleaner.clean(trace.dup)
+        end
+      end
+
+      def framework_backtrace_cleaner
+        return unless Agent.config[:'error_collector.apply_backtrace_cleaner']
+
+        @rails_backtrace_cleaner ||= rails_backtrace_cleaner
+        return @rails_backtrace_cleaner if @rails_backtrace_cleaner
+
+        NewRelic::Agent.logger.log_once(:warn, :backtrace_cleaner_unavailable,
+          'error_collector.apply_backtrace_cleaner is enabled but Rails.backtrace_cleaner is unavailable; ' \
+          'stack traces will not be filtered.')
+        nil
+      end
+
+      def rails_backtrace_cleaner
+        ::Rails.backtrace_cleaner if defined?(::Rails) && ::Rails.respond_to?(:backtrace_cleaner)
+      end
+
+      def stack_trace_filter_failed(reason)
+        NewRelic::Agent.increment_metric(STACK_TRACE_FILTER_FAILURE_METRIC)
+        NewRelic::Agent.logger.log_once(:warn, :stack_trace_filter_failure,
+          "Stack trace filter failed (#{reason}); reporting unfiltered stack trace.")
+      end
 
       def update_error_group_name(noticed_error, exception, options)
         return unless error_group_callback

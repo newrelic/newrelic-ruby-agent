@@ -583,6 +583,51 @@ module NewRelic
       assert_nil NewRelic::Agent.instance_variable_get(:@error_group_callback)
     end
 
+    def test_set_stack_trace_filter
+      filter = ->(frames) { frames }
+      NewRelic::Agent.set_stack_trace_filter(filter)
+
+      assert_equal filter, NewRelic::Agent.stack_trace_filter
+    ensure
+      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
+    end
+
+    def test_set_stack_trace_filter_replaces_and_clears_filter
+      NewRelic::Agent.set_stack_trace_filter(proc { 'one' })
+      second = proc { 'two' }
+      NewRelic::Agent.set_stack_trace_filter(second)
+
+      assert_equal second, NewRelic::Agent.stack_trace_filter
+
+      NewRelic::Agent.set_stack_trace_filter(nil)
+
+      assert_nil NewRelic::Agent.stack_trace_filter
+    ensure
+      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
+    end
+
+    def test_set_stack_trace_filter_rejects_non_proc_and_keeps_existing_filter
+      filter = proc { 'one' }
+      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, filter)
+      NewRelic::Agent.logger.expects(:error).with(regexp_matches(/expected an argument of type Proc or nil, got String/))
+      NewRelic::Agent.expects(:record_api_supportability_metric).never
+
+      NewRelic::Agent.set_stack_trace_filter('not a proc')
+
+      assert_equal filter, NewRelic::Agent.stack_trace_filter
+    ensure
+      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
+    end
+
+    def test_set_stack_trace_filter_records_supportability_metric
+      NewRelic::Agent.set_stack_trace_filter(proc {})
+      NewRelic::Agent.set_stack_trace_filter(nil)
+
+      assert_metrics_recorded('Supportability/API/set_stack_trace_filter' => {call_count: 2})
+    ensure
+      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
+    end
+
     def test_error_group_callback_is_exposed
       callback = 'lucky tiger'
       NewRelic::Agent.instance_variable_set(:@error_group_callback, callback)

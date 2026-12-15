@@ -442,6 +442,12 @@ common: &default_settings
   # connect.
   # enable_agent_settings: true
 
+  # If true, the agent applies Rails.backtrace_cleaner to error backtraces before
+  # they are truncated to error_collector.max_backtrace_frames. If the cleaner
+  # removes every frame, the unfiltered backtrace is reported. A filter set with
+  # NewRelic::Agent.set_stack_trace_filter takes precedence over this setting.
+  # error_collector.apply_backtrace_cleaner: false
+
   # If true, the agent captures attributes from error collection.
   # error_collector.attributes.enabled: true
 
