@@ -469,8 +469,9 @@ module NewRelic
     # The full backtrace is reported instead if the proc returns nil or an
     # empty Array, raises an error, or returns anything other than an Array of Strings.
     #
-    # Use a lambda if the filter needs `return`. In a plain `proc`, `return`
-    # raises an error, so the full backtrace is reported.
+    # Use a lambda if the filter needs `return`. Ruby raises a LocalJumpError
+    # when a plain `proc` calls `return` after the method that created it has
+    # finished, so the filter fails and the full backtrace is reported.
     #
     # Calling this again replaces the previous proc. A proc set here takes
     # precedence over `error_collector.apply_backtrace_cleaner`. The error
