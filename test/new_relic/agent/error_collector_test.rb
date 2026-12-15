@@ -894,6 +894,8 @@ module NewRelic::Agent
       end
 
       def test_backtrace_cleaner_setting_applies_rails_cleaner
+        skip 'Rails is loaded' if defined?(::Rails)
+
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
           with_fake_rails(FakeBacktraceCleaner.new(%w[app/a.rb])) do
             assert_equal %w[app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
@@ -902,6 +904,8 @@ module NewRelic::Agent
       end
 
       def test_backtrace_cleaner_changes_do_not_affect_exception_backtrace
+        skip 'Rails is loaded' if defined?(::Rails)
+
         cleaner = Object.new
         cleaner.define_singleton_method(:clean) { |frames| frames.each { |frame| frame.sub!('/root', '') } }
         error = error_with_backtrace(%w[/root/a.rb])
@@ -915,6 +919,8 @@ module NewRelic::Agent
       end
 
       def test_registered_stack_trace_filter_takes_precedence_over_backtrace_cleaner_setting
+        skip 'Rails is loaded' if defined?(::Rails)
+
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
           with_fake_rails(FakeBacktraceCleaner.new(%w[from_cleaner.rb])) do
             NewRelic::Agent.set_stack_trace_filter(->(_frames) { %w[from_filter.rb] })
@@ -925,6 +931,8 @@ module NewRelic::Agent
       end
 
       def test_backtrace_cleaner_setting_without_rails_warns_once_and_does_not_filter
+        skip 'Rails is loaded' if defined?(::Rails)
+
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
           ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Rails.backtrace_cleaner is unavailable/)).once
 
@@ -935,6 +943,8 @@ module NewRelic::Agent
       end
 
       def test_backtrace_cleaner_setting_off_does_not_apply_rails_cleaner
+        skip 'Rails is loaded' if defined?(::Rails)
+
         with_fake_rails(FakeBacktraceCleaner.new(%w[app/a.rb])) do
           assert_equal %w[gem/x.rb app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
         end
