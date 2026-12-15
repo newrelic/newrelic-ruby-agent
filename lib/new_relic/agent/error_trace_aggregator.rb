@@ -82,7 +82,7 @@ module NewRelic
           return if @errors.any? { |err| err.exception_class_name == exception.class.name }
 
           noticed_error = NewRelic::Agent.instance.error_collector.create_noticed_error(exception,
-            {metric: 'NewRelic/AgentError'}, skip_stack_trace_filter: true)
+            {metric: 'NewRelic/AgentError'})
           noticed_error.stack_trace = caller.dup unless exception.backtrace
 
           @errors << noticed_error

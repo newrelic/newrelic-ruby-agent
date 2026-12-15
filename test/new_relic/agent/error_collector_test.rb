@@ -27,6 +27,8 @@ module NewRelic::Agent
       def teardown
         super
         NewRelic::Agent::ErrorCollector.ignore_error_filter = nil
+        NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
+        NewRelic::Agent.logger.clear_already_logged
         NewRelic::Agent::Tracer.clear_state
         NewRelic::Agent.config.reset_to_defaults
       end
@@ -774,25 +776,10 @@ module NewRelic::Agent
         end
       end
 
-      def with_stack_trace_filter(filter)
-        NewRelic::Agent.instance_variable_set(:@stack_trace_filter, filter)
-        yield
-      ensure
-        NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
-        NewRelic::Agent.logger.clear_already_logged
-      end
-
-      def with_fake_rails(cleaner)
+      def with_fake_rails(cleaner, &block)
         rails = Module.new
         rails.define_singleton_method(:backtrace_cleaner) { cleaner }
-        Object.const_set(:Rails, rails)
-        yield
-      ensure
-        Object.send(:remove_const, :Rails)
-      end
-
-      def skip_if_rails_defined
-        skip 'Rails is loaded' if defined?(::Rails)
+        with_constant_defined(:Rails, rails, &block)
       end
 
       def error_with_backtrace(backtrace)
@@ -802,27 +789,26 @@ module NewRelic::Agent
       end
 
       def noticed_stack_trace(error)
-        @error_collector.create_noticed_error(error, {}).stack_trace
+        @error_collector.create_noticed_error(error, {}, filter_stack_trace: true).stack_trace
       end
 
       def test_stack_trace_filter_runs_before_truncation
         backtrace = (1..10).map { |i| "app/#{i}.rb" } + (1..10).map { |i| "gem/#{i}.rb" }
         with_config(:'error_collector.max_backtrace_frames' => 5) do
-          with_stack_trace_filter(->(frames) { frames.grep(/app/) }) do
-            trace = noticed_stack_trace(error_with_backtrace(backtrace))
+          NewRelic::Agent.set_stack_trace_filter(->(frames) { frames.grep(/app/) })
+          trace = noticed_stack_trace(error_with_backtrace(backtrace))
 
-            assert_includes trace, '<truncated 5 additional frames>'
-            assert(trace.none? { |frame| frame.start_with?('gem') })
-          end
+          assert_includes trace, '<truncated 5 additional frames>'
+          assert(trace.none? { |frame| frame.start_with?('gem') })
         end
       end
 
       def test_stack_trace_filter_changes_do_not_affect_exception_backtrace
         error = error_with_backtrace(%w[/root/a.rb /root/b.rb])
 
-        with_stack_trace_filter(->(frames) { frames.each { |frame| frame.sub!('/root', '') }.reverse! }) do
-          assert_equal %w[/b.rb /a.rb], noticed_stack_trace(error)
-        end
+        NewRelic::Agent.set_stack_trace_filter(->(frames) { frames.each { |frame| frame.sub!('/root', '') }.reverse! })
+
+        assert_equal %w[/b.rb /a.rb], noticed_stack_trace(error)
 
         assert_equal %w[/root/a.rb /root/b.rb], error.backtrace
       end
@@ -833,10 +819,9 @@ module NewRelic::Agent
           calls += 1
           frames
         end
-        with_stack_trace_filter(filter) do
-          in_transaction do
-            NewRelic::Agent.notice_error(error_with_backtrace(%w[a.rb b.rb]))
-          end
+        NewRelic::Agent.set_stack_trace_filter(filter)
+        in_transaction do
+          NewRelic::Agent.notice_error(error_with_backtrace(%w[a.rb b.rb]))
         end
 
         assert_equal 1, calls
@@ -844,11 +829,10 @@ module NewRelic::Agent
 
       def test_stack_trace_filter_empty_or_nil_result_reports_unfiltered_trace_without_failure
         [nil, []].each do |result|
-          with_stack_trace_filter(->(_frames) { result }) do
-            ::NewRelic::Agent.logger.expects(:warn).never
+          NewRelic::Agent.set_stack_trace_filter(->(_frames) { result })
+          ::NewRelic::Agent.logger.expects(:warn).never
 
-            assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
-          end
+          assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
         end
 
         assert_metrics_not_recorded([STACK_TRACE_FILTER_FAILURE_METRIC])
@@ -864,12 +848,12 @@ module NewRelic::Agent
         ]
         failing_filters.each do |filter|
           NewRelic::Agent.instance.stats_engine.reset!
-          with_stack_trace_filter(filter) do
-            ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Stack trace filter failed/)).once
+          NewRelic::Agent.logger.clear_already_logged
+          NewRelic::Agent.set_stack_trace_filter(filter)
+          ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Stack trace filter failed/)).once
 
-            2.times do
-              assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
-            end
+          2.times do
+            assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
           end
 
           assert_metrics_recorded(STACK_TRACE_FILTER_FAILURE_METRIC => {call_count: 2})
@@ -879,9 +863,9 @@ module NewRelic::Agent
       def test_stack_trace_filter_skips_missing_backtrace
         filter = ->(_frames) { flunk('filter should not be called') }
 
-        with_stack_trace_filter(filter) do
-          assert_equal '<no stack trace>', noticed_stack_trace(StandardError.new)
-        end
+        NewRelic::Agent.set_stack_trace_filter(filter)
+
+        assert_equal '<no stack trace>', noticed_stack_trace(StandardError.new)
       end
 
       def test_error_group_callback_receives_unfiltered_backtrace
@@ -893,9 +877,9 @@ module NewRelic::Agent
         NewRelic::Agent.instance_variable_set(:@error_group_callback, callback)
         error = error_with_backtrace(%w[gem/x.rb app/a.rb])
 
-        with_stack_trace_filter(->(frames) { frames.grep(/app/) }) do
-          assert_equal %w[app/a.rb], noticed_stack_trace(error)
-        end
+        NewRelic::Agent.set_stack_trace_filter(->(frames) { frames.grep(/app/) })
+
+        assert_equal %w[app/a.rb], noticed_stack_trace(error)
 
         assert_equal %w[gem/x.rb app/a.rb], seen
       ensure
@@ -903,53 +887,56 @@ module NewRelic::Agent
       end
 
       def test_agent_errors_are_not_filtered
-        with_stack_trace_filter(->(frames) { frames.first(1) }) do
-          aggregator = NewRelic::Agent.instance.error_collector.error_trace_aggregator
-          aggregator.reset!
-          aggregator.notice_agent_error(StackTraceFilterAgentError.new.tap { |e| e.set_backtrace(%w[a.rb b.rb]) })
+        NewRelic::Agent.set_stack_trace_filter(->(frames) { frames.first(1) })
+        aggregator = NewRelic::Agent.instance.error_collector.error_trace_aggregator
+        aggregator.reset!
+        aggregator.notice_agent_error(StackTraceFilterAgentError.new.tap { |e| e.set_backtrace(%w[a.rb b.rb]) })
 
-          assert_equal %w[a.rb b.rb], aggregator.harvest!.first.stack_trace
-        end
+        assert_equal %w[a.rb b.rb], aggregator.harvest!.first.stack_trace
       end
 
       def test_backtrace_cleaner_setting_applies_rails_cleaner
-        skip_if_rails_defined
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
           with_fake_rails(FakeBacktraceCleaner.new(%w[app/a.rb])) do
-            with_stack_trace_filter(nil) do
-              assert_equal %w[app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
-            end
+            assert_equal %w[app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
           end
         end
       end
 
+      def test_backtrace_cleaner_changes_do_not_affect_exception_backtrace
+        cleaner = Object.new
+        cleaner.define_singleton_method(:clean) { |frames| frames.each { |frame| frame.sub!('/root', '') } }
+        error = error_with_backtrace(%w[/root/a.rb])
+        with_config(:'error_collector.apply_backtrace_cleaner' => true) do
+          with_fake_rails(cleaner) do
+            assert_equal %w[/a.rb], noticed_stack_trace(error)
+          end
+        end
+
+        assert_equal %w[/root/a.rb], error.backtrace
+      end
+
       def test_registered_stack_trace_filter_takes_precedence_over_backtrace_cleaner_setting
-        skip_if_rails_defined
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
           with_fake_rails(FakeBacktraceCleaner.new(%w[from_cleaner.rb])) do
-            with_stack_trace_filter(->(_frames) { %w[from_filter.rb] }) do
-              assert_equal %w[from_filter.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb]))
-            end
+            NewRelic::Agent.set_stack_trace_filter(->(_frames) { %w[from_filter.rb] })
+
+            assert_equal %w[from_filter.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb]))
           end
         end
       end
 
       def test_backtrace_cleaner_setting_without_rails_warns_once_and_does_not_filter
-        skip_if_rails_defined
         with_config(:'error_collector.apply_backtrace_cleaner' => true) do
-          with_stack_trace_filter(nil) do
-            ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Rails.backtrace_cleaner is unavailable/)).once
+          ::NewRelic::Agent.logger.expects(:warn).with(regexp_matches(/Rails.backtrace_cleaner is unavailable/)).once
 
-            2.times do
-              assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
-            end
+          2.times do
+            assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
           end
         end
       end
 
       def test_backtrace_cleaner_setting_off_does_not_apply_rails_cleaner
-        skip_if_rails_defined
-
         with_fake_rails(FakeBacktraceCleaner.new(%w[app/a.rb])) do
           assert_equal %w[gem/x.rb app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
         end
@@ -962,7 +949,7 @@ module NewRelic::Agent
 
         assert_metrics_recorded(FRAMEWORK_FILTER_ENABLED_METRIC => {call_count: 1})
       ensure
-        NewRelic::Agent.instance_variable_get(:@metrics_already_recorded).delete(FRAMEWORK_FILTER_ENABLED_METRIC)
+        NewRelic::Agent.instance_variable_get(:@metrics_already_recorded)&.clear
       end
 
       def test_framework_filter_enabled_metric_not_recorded_when_setting_off
