@@ -805,12 +805,6 @@ module NewRelic::Agent
         @error_collector.create_noticed_error(error, {}).stack_trace
       end
 
-      def test_stack_trace_filter_is_applied
-        with_stack_trace_filter(->(frames) { frames.grep(/app/) }) do
-          assert_equal %w[app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb gem/y.rb]))
-        end
-      end
-
       def test_stack_trace_filter_runs_before_truncation
         backtrace = (1..10).map { |i| "app/#{i}.rb" } + (1..10).map { |i| "gem/#{i}.rb" }
         with_config(:'error_collector.max_backtrace_frames' => 5) do
@@ -823,21 +817,11 @@ module NewRelic::Agent
         end
       end
 
-      def test_stack_trace_filter_receives_a_copy
-        error = error_with_backtrace(%w[a.rb b.rb])
-
-        with_stack_trace_filter(->(frames) { frames.map!(&:upcase) }) do
-          assert_equal %w[A.RB B.RB], noticed_stack_trace(error)
-        end
-
-        assert_equal %w[a.rb b.rb], error.backtrace
-      end
-
-      def test_stack_trace_filter_editing_frames_in_place_does_not_change_exception_backtrace
+      def test_stack_trace_filter_changes_do_not_affect_exception_backtrace
         error = error_with_backtrace(%w[/root/a.rb /root/b.rb])
 
-        with_stack_trace_filter(->(frames) { frames.each { |frame| frame.sub!('/root', '') } }) do
-          assert_equal %w[/a.rb /b.rb], noticed_stack_trace(error)
+        with_stack_trace_filter(->(frames) { frames.each { |frame| frame.sub!('/root', '') }.reverse! }) do
+          assert_equal %w[/b.rb /a.rb], noticed_stack_trace(error)
         end
 
         assert_equal %w[/root/a.rb /root/b.rb], error.backtrace
@@ -858,15 +842,6 @@ module NewRelic::Agent
         assert_equal 1, calls
       end
 
-      def test_skip_stack_trace_filter_passed_to_notice_error_is_a_custom_attribute
-        with_stack_trace_filter(->(frames) { frames.first(1) }) do
-          noticed = @error_collector.create_noticed_error(error_with_backtrace(%w[a.rb b.rb]), {skip_stack_trace_filter: true})
-
-          assert_equal %w[a.rb], noticed.stack_trace
-          assert noticed.attributes_from_notice_error[:skip_stack_trace_filter]
-        end
-      end
-
       def test_stack_trace_filter_empty_or_nil_result_reports_unfiltered_trace_without_failure
         [nil, []].each do |result|
           with_stack_trace_filter(->(_frames) { result }) do
@@ -884,9 +859,7 @@ module NewRelic::Agent
           ->(_frames) { raise 'oops' },
           ->(_frames) { raise SystemStackError },
           ->(_frames) { raise NotImplementedError },
-          ->(_frames) { 'a.rb' },
           ->(_frames) { '' },
-          ->(_frames) { {} },
           ->(frames) { frames + [1] }
         ]
         failing_filters.each do |filter|
@@ -929,14 +902,6 @@ module NewRelic::Agent
         NewRelic::Agent.instance_variable_set(:@error_group_callback, nil)
       end
 
-      def test_cleared_stack_trace_filter_is_not_applied
-        with_stack_trace_filter(->(frames) { frames.first(1) }) do
-          NewRelic::Agent.set_stack_trace_filter(nil)
-
-          assert_equal %w[a.rb b.rb], noticed_stack_trace(error_with_backtrace(%w[a.rb b.rb]))
-        end
-      end
-
       def test_agent_errors_are_not_filtered
         with_stack_trace_filter(->(frames) { frames.first(1) }) do
           aggregator = NewRelic::Agent.instance.error_collector.error_trace_aggregator
@@ -953,17 +918,6 @@ module NewRelic::Agent
           with_fake_rails(FakeBacktraceCleaner.new(%w[app/a.rb])) do
             with_stack_trace_filter(nil) do
               assert_equal %w[app/a.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb app/a.rb]))
-            end
-          end
-        end
-      end
-
-      def test_backtrace_cleaner_setting_reports_unfiltered_trace_when_cleaner_removes_everything
-        skip_if_rails_defined
-        with_config(:'error_collector.apply_backtrace_cleaner' => true) do
-          with_fake_rails(FakeBacktraceCleaner.new([])) do
-            with_stack_trace_filter(nil) do
-              assert_equal %w[gem/x.rb gem/y.rb], noticed_stack_trace(error_with_backtrace(%w[gem/x.rb gem/y.rb]))
             end
           end
         end

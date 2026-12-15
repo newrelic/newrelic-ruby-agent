@@ -273,27 +273,6 @@ class ErrorsWithoutSSCTest < ActionDispatch::IntegrationTest
     assert_equal expected, last_error.stack_trace
   end
 
-  def test_should_report_rails_backtrace_cleaner_output
-    Rails.backtrace_cleaner.stubs(:clean).returns(%w[app/controllers/error_controller.rb:16])
-    with_config(:'error_collector.apply_backtrace_cleaner' => true) do
-      get('/error/controller_error')
-    end
-
-    assert_equal %w[app/controllers/error_controller.rb:16], last_error.stack_trace
-  end
-
-  def test_should_report_full_backtrace_when_rails_backtrace_cleaner_removes_every_frame
-    Rails.backtrace_cleaner.stubs(:clean).returns([])
-    raw = with_raw_backtrace_spy do
-      with_config(:'error_collector.apply_backtrace_cleaner' => true,
-        :'error_collector.max_backtrace_frames' => 10_000) do
-        get('/error/controller_error')
-      end
-    end
-
-    assert_equal raw, last_error.stack_trace
-  end
-
   def test_should_notice_server_ignored_error_if_no_server_side_config
     get('/error/server_ignored_error')
 

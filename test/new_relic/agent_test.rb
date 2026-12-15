@@ -583,15 +583,6 @@ module NewRelic
       assert_nil NewRelic::Agent.instance_variable_get(:@error_group_callback)
     end
 
-    def test_set_stack_trace_filter
-      filter = ->(frames) { frames }
-      NewRelic::Agent.set_stack_trace_filter(filter)
-
-      assert_equal filter, NewRelic::Agent.stack_trace_filter
-    ensure
-      NewRelic::Agent.instance_variable_set(:@stack_trace_filter, nil)
-    end
-
     def test_set_stack_trace_filter_replaces_and_clears_filter
       NewRelic::Agent.set_stack_trace_filter(proc { 'one' })
       second = proc { 'two' }
