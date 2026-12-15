@@ -368,7 +368,7 @@ module NewRelic
         end
 
         filtered
-      rescue StandardError, ScriptError, SystemStackError => e
+      rescue StandardError => e
         stack_trace_filter_failed("#{e.class}: #{e.message}")
         trace
       end

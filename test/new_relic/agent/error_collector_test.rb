@@ -841,8 +841,6 @@ module NewRelic::Agent
       def test_stack_trace_filter_failures_report_unfiltered_trace_and_warn_once
         failing_filters = [
           ->(_frames) { raise 'oops' },
-          ->(_frames) { raise SystemStackError },
-          ->(_frames) { raise NotImplementedError },
           ->(_frames) { '' },
           ->(frames) { frames + [1] }
         ]
