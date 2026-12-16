@@ -378,17 +378,8 @@ module NewRelic
         end
 
         def to_collector_hash
-          DottedHash.new(apply_mask(flattened)).to_hash.delete_if do |k, _v|
-            default = DEFAULTS[k]
-            if default
-              default[:exclude_from_reported_settings]
-            else
-              # In our tests, we add totally bogus configs, because testing.
-              # In those cases, there will be no default. So we'll just let
-              # them through.
-              false
-            end
-          end
+          reportable = apply_mask(flattened).select { |k, _v| reportable_setting?(k) }
+          DottedHash.new(reportable).to_hash
         end
 
         def to_agent_settings_hash
@@ -562,8 +553,8 @@ module NewRelic
           # actually going to be logging the message based on our current log
           # level, so use a `do` block.
           NewRelic::Agent.logger.debug do
-            source_hash = source.dup.to_h.delete_if { |k, _v| DEFAULTS.fetch(k, {}).fetch(:exclude_from_reported_settings, false) }
-            final_hash = flattened.delete_if { |k, _h| DEFAULTS.fetch(k, {}).fetch(:exclude_from_reported_settings, false) }
+            source_hash = source.to_h.select { |k, _v| reportable_setting?(k) }
+            final_hash = flattened.select { |k, _v| reportable_setting?(k) }
 
             "Updating config (#{direction}) from #{source.class} with values: #{source_hash}. \nConfig Stack Results: #{final_hash.inspect}"
           end
@@ -589,6 +580,10 @@ module NewRelic
         end
 
         private
+
+        def reportable_setting?(key)
+          DEFAULTS.key?(key) && !DEFAULTS[key][:exclude_from_reported_settings]
+        end
 
         def config_stack
           stack = [@high_security_source,
