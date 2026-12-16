@@ -5,7 +5,8 @@
 instrumentation_methods :chain, :prepend
 
 semantic_logger_versions = [
-  [nil, 2.7],
+  [nil, 3.2],
+  ['5.4.0', 3.2],
   ['4.6.0', 2.7] # earliest version that works with our instrumentation
 ]
 
