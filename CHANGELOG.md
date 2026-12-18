@@ -2,6 +2,10 @@
 
 ## dev
 
+- **Bugfix: Values of unknown configuration settings are no longer logged or reported to New Relic**
+
+  The agent no longer writes the values of settings it doesn't recognize to the debug log or reports them to New Relic when it connects. It now logs the name of each unknown setting in `newrelic.yml` at the info level, as it does for environment variables. [PR#3769](https://github.com/newrelic/newrelic-ruby-agent/pull/3769)
+
 - **Bugfix: Stop the Puma stats sampler without raising on SIGTERM**
 
   With `disable_puma_instrumentation` set to `false`, Puma raised `ThreadError: can't be called from trap context` when it stopped on SIGTERM. Puma stops the sampler from inside its signal handler, where Ruby doesn't allow locking a mutex. The sampler now stops without the lock there.
