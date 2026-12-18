@@ -774,6 +774,13 @@ module NewRelic
           :allowed_from_server => false,
           :description => 'Defines the maximum number of frames in an error backtrace. Backtraces over this amount are truncated in the middle by default, preserving the beginning and the end of the stack trace. See [`error_collector.backtrace_truncate_location`](#error_collector-backtrace_truncate_location) to customize the truncation location.'
         },
+        :'error_collector.apply_backtrace_cleaner' => {
+          :default => false,
+          :public => true,
+          :type => Boolean,
+          :allowed_from_server => false,
+          :description => 'If `true`, the agent applies `Rails.backtrace_cleaner` to error backtraces before they are truncated to [`error_collector.max_backtrace_frames`](#error_collector-max_backtrace_frames). If the cleaner removes every frame, the unfiltered backtrace is used. A filter set with `NewRelic::Agent.set_stack_trace_filter` takes precedence over this setting.'
+        },
         :'error_collector.backtrace_truncate_location' => {
           :default => 'middle',
           :public => true,

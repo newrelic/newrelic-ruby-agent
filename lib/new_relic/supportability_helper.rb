@@ -47,6 +47,7 @@ module NewRelic
       :set_llm_token_count_callback,
       :set_segment_callback,
       :set_sql_obfuscator,
+      :set_stack_trace_filter,
       :set_transaction_name,
       :set_user_id,
       :shutdown,
