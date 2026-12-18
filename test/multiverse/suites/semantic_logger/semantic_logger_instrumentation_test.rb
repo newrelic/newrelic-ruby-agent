@@ -227,6 +227,9 @@ class SemanticLoggerInstrumentationTest < Minitest::Test
   end
 
   def test_captures_backtrace_when_available
+    # Version 6.0 removed the backtrace attribute
+    skip if SemanticLogger::VERSION >= '6.0'
+
     in_transaction do
       @logger.error('Oops external call failed')
     end
