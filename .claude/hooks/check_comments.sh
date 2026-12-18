@@ -5,6 +5,10 @@
 # review finds anything to fix.
 set -euo pipefail
 
+if ! bash "$(dirname "$0")/session_made_edits.sh"; then
+  exit 0
+fi
+
 # Guard against the nested `claude -p` judge call below re-triggering this same hook.
 if [ -n "${CLAUDE_COMMENT_CHECK_RUNNING:-}" ]; then
   exit 0
@@ -16,7 +20,21 @@ if [ -z "$REPO_ROOT" ]; then
 fi
 cd "$REPO_ROOT"
 
-DIFF="$(git diff HEAD --unified=2 -- '*.rb' 2>/dev/null || true)"
+DIFF="$(git diff HEAD --unified=10 -- '*.rb' 2>/dev/null || true)"
+
+# Drop added lines from any comment block (added or unchanged lines) that has a YARD tag
+# (`# @param`, `# @api`, `# @!scope`, ...): public API docs are exempt, and the judge can't be trusted to skip them.
+DIFF="$(echo "$DIFF" | awk '
+  function flush() { if (yard) printf "%s", ctx; else printf "%s", buf; buf = ""; ctx = ""; yard = 0 }
+  /^[+ ][[:space:]]*#/ {
+    buf = buf $0 "\n"
+    if ($0 ~ /^ /) ctx = ctx $0 "\n"
+    if ($0 ~ /^[+ ][[:space:]]*#[[:space:]]*@(!|param|return|api|example|option|yield|yieldparam|yieldreturn|raise|see|note|deprecated|since|overload|private|abstract)/) yard = 1
+    next
+  }
+  { flush(); print }
+  END { flush() }
+')"
 if [ -z "$DIFF" ]; then
   exit 0
 fi
@@ -72,7 +90,11 @@ $DIFF"
 RESULT="$(CLAUDE_COMMENT_CHECK_RUNNING=1 claude -p "$PROMPT" 2>/dev/null || true)"
 RESULT="$(echo "$RESULT" | sed -e 's/^```json//' -e 's/^```//' -e 's/```$//')"
 
-VIOLATION_COUNT="$(echo "$RESULT" | jq -r '.violations | length' 2>/dev/null || echo "0")"
+# The judge sometimes lists exempt comments with an "ignore"/"no change" reason; only real verdicts count.
+RESULT="$(echo "$RESULT" | jq -c '.violations |= map(select(.reason | test("^\\s*(remove|shorten)"; "i")))' 2>/dev/null || echo "$RESULT")"
+
+# The judge's output can hold more than one JSON object, so sum across all of them.
+VIOLATION_COUNT="$(echo "$RESULT" | jq -s '[.[] | .violations? // [] | length] | add // 0' 2>/dev/null || echo "0")"
 
 if ! echo "$VIOLATION_COUNT" | grep -qE '^[0-9]+$'; then
   # Judge call failed or returned unparseable output -- fail open rather than block forever.
@@ -83,7 +105,7 @@ if [ "$VIOLATION_COUNT" -eq 0 ]; then
   exit 0
 fi
 
-REASON="$(echo "$RESULT" | jq -r '.violations[] | "- \(.file):\(.line) — \(.comment | tostring) — \(.reason)"' 2>/dev/null || true)"
+REASON="$(echo "$RESULT" | jq -r '.violations[]? | "- \(.file):\(.line) — \(.comment | tostring) — \(.reason)"' 2>/dev/null || true)"
 
 jq -n --arg reason "Comment-discipline check found comments to fix before finishing. Prefer
 deleting a flagged comment over rewording it; only shorten one that is genuinely load-bearing:
