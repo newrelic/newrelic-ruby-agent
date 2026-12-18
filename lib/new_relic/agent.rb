@@ -466,16 +466,16 @@ module NewRelic
     # Filtering happens before the backtrace is truncated for
     # `error_collector.max_backtrace_frames`.
     #
-    # The full backtrace is reported instead if the proc returns nil or an
+    # The unfiltered backtrace is used instead if the proc returns nil or an
     # empty Array, raises an error, or returns anything other than an Array of Strings.
     #
     # Use a lambda if the filter needs `return`. Ruby raises a LocalJumpError
     # when a plain `proc` calls `return` after the method that created it has
-    # finished, so the filter fails and the full backtrace is reported.
+    # finished, so the filter fails and the unfiltered backtrace is used.
     #
     # Calling this again replaces the previous proc. A proc set here takes
     # precedence over `error_collector.apply_backtrace_cleaner`. The error
-    # group callback still receives the full backtrace.
+    # group callback still receives the unfiltered backtrace.
     #
     # @param filter [Proc, nil] the filter, or nil to remove the current one
     #

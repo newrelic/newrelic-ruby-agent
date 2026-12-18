@@ -779,7 +779,7 @@ module NewRelic
           :public => true,
           :type => Boolean,
           :allowed_from_server => false,
-          :description => 'If `true`, the agent applies `Rails.backtrace_cleaner` to error backtraces before they are truncated to [`error_collector.max_backtrace_frames`](#error_collector-max_backtrace_frames). If the cleaner removes every frame, the unfiltered backtrace is reported. A filter set with `NewRelic::Agent.set_stack_trace_filter` takes precedence over this setting.'
+          :description => 'If `true`, the agent applies `Rails.backtrace_cleaner` to error backtraces before they are truncated to [`error_collector.max_backtrace_frames`](#error_collector-max_backtrace_frames). If the cleaner removes every frame, the unfiltered backtrace is used. A filter set with `NewRelic::Agent.set_stack_trace_filter` takes precedence over this setting.'
         },
         :'error_collector.backtrace_truncate_location' => {
           :default => 'middle',

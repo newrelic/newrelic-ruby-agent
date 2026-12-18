@@ -388,7 +388,7 @@ module NewRelic
       def stack_trace_filter_failed(reason)
         NewRelic::Agent.increment_metric(STACK_TRACE_FILTER_FAILURE_METRIC)
         NewRelic::Agent.logger.log_once(:warn, :stack_trace_filter_failure,
-          "Stack trace filter failed (#{reason}); reporting unfiltered stack trace.")
+          "Stack trace filter failed (#{reason}); using unfiltered stack trace.")
       end
 
       def update_error_group_name(noticed_error, exception, options)
