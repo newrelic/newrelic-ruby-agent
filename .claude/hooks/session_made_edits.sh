@@ -8,13 +8,22 @@ if [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
   exit 0
 fi
 
-jq -e -s '
-  [ .[] | .message?.content? | arrays | .[]
+# -R + fromjson? skips lines that aren't valid JSON, such as a partly written last line.
+# Agent/Task count as edits because subagent tool calls live in separate transcripts.
+jq -R -n -e '
+  [ inputs | fromjson? | .message?.content? | arrays | .[]
     | select(.type? == "tool_use")
     | select(
-        (.name | IN("Edit", "Write", "MultiEdit", "NotebookEdit"))
+        (.name | IN("Edit", "Write", "MultiEdit", "NotebookEdit", "Agent", "Task"))
         or (.name == "Bash" and ((.input.command // "")
               | test("sed -i|perl -i|rubocop [^|]*-[aA]\\b|>>? *[^&/ ]|\\btee\\b|\\b(mv|cp|rm|touch|patch)\\b|git (apply|checkout|restore|stash)")))
       )
   ] | length > 0
 ' "$TRANSCRIPT" >/dev/null 2>&1
+status=$?
+
+# jq -e exits 1 only for a false result; any other failure is unknown, so count it as edits.
+if [ "$status" -eq 1 ]; then
+  exit 1
+fi
+exit 0
