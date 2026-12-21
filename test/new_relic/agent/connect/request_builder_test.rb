@@ -91,6 +91,20 @@ class NewRelic::Agent::Agent::RequestBuilderTest < Minitest::Test
     ENV[key] = nil
   end
 
+  def test_connect_payload_metadata_does_not_include_other_new_relic_environment_variables
+    env_vars = {
+      'NEW_RELIC_METADATA_SERVICE_VERSION' => '1.2.3',
+      'NEW_RELIC_LICENSE_KEY' => 'secret-key'
+    }
+
+    with_environment(env_vars) do
+      metadata = @request_builder.connect_payload[:metadata]
+
+      assert_equal '1.2.3', metadata['NEW_RELIC_METADATA_SERVICE_VERSION']
+      refute_includes metadata.keys, 'NEW_RELIC_LICENSE_KEY'
+    end
+  end
+
   def test_excluded_config_settings_are_in_fact_excluded
     excluded = NewRelic::Agent::Configuration::DEFAULTS.select { |k, h|
       k if h.fetch(:exclude_from_reported_settings, false)
