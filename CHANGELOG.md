@@ -10,6 +10,10 @@
 
   If the filter or cleaner returns `nil` or an empty Array, raises an error, or returns something other than an Array of Strings, the agent uses the unfiltered backtrace. [PR#3768](https://github.com/newrelic/newrelic-ruby-agent/pull/3768)
 
+- **Bugfix: Query the GCP metadata service by IP address**
+
+  The agent now uses `169.254.169.254` instead of `metadata.google.internal` to fetch GCP utilization data and the Cloud Run instance ID. This avoids a DNS lookup that, behind some VPNs or DNS proxies, could hang without a timeout while the agent started. [PR#3776](https://github.com/newrelic/newrelic-ruby-agent/pull/3776)
+
 - **Bugfix: Values of unknown configuration settings are no longer logged or reported to New Relic**
 
   The agent no longer writes the values of settings it doesn't recognize to the debug log or reports them to New Relic when it connects. It now logs the name of each unknown setting in `newrelic.yml` at the info level, as it does for environment variables. [PR#3769](https://github.com/newrelic/newrelic-ruby-agent/pull/3769)
