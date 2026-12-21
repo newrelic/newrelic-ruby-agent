@@ -2,6 +2,14 @@
 
 ## dev
 
+- **Feature: Filter error stack traces**
+
+  The new `NewRelic::Agent.set_stack_trace_filter` API lets you choose which frames of an error's backtrace are reported. It takes a proc that receives a copy of each error's backtrace (an Array of Strings) and returns the frames to report. For example, `NewRelic::Agent.set_stack_trace_filter(->(frames) { Rails.backtrace_cleaner.clean(frames) })`. Pass `nil` to remove the filter.
+
+  Rails apps can instead set the new `error_collector.apply_backtrace_cleaner` configuration option to `true` to apply `Rails.backtrace_cleaner`. Defaults to `false`. A filter set with the API takes precedence over the config option. Filtering runs before the backtrace is truncated to `error_collector.max_backtrace_frames`, and removed frames aren't sent to New Relic. The error group callback still receives the unfiltered backtrace.
+
+  If the filter or cleaner returns `nil` or an empty Array, raises an error, or returns something other than an Array of Strings, the agent uses the unfiltered backtrace. [PR#3768](https://github.com/newrelic/newrelic-ruby-agent/pull/3768)
+
 - **Bugfix: Values of unknown configuration settings are no longer logged or reported to New Relic**
 
   The agent no longer writes the values of settings it doesn't recognize to the debug log or reports them to New Relic when it connects. It now logs the name of each unknown setting in `newrelic.yml` at the info level, as it does for environment variables. [PR#3769](https://github.com/newrelic/newrelic-ruby-agent/pull/3769)

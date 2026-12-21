@@ -121,10 +121,12 @@ module NewRelic
 
     attr_reader :error_group_callback
     attr_reader :llm_token_count_callback
+    attr_reader :stack_trace_filter
 
     @agent = nil
     @error_group_callback = nil
     @llm_token_count_callback = nil
+    @stack_trace_filter = nil
     @logger = nil
     @tracer_lock = Mutex.new
     @tracer_queue = []
@@ -455,6 +457,46 @@ module NewRelic
 
       record_api_supportability_metric(:set_error_group_callback)
       @error_group_callback = callback_proc
+    end
+
+    # Set a proc that filters error backtraces before they're reported.
+    #
+    # The proc receives a copy of the backtrace (an Array of Strings) and must
+    # return an Array of Strings. It can remove, reorder, or rewrite lines.
+    # Filtering happens before the backtrace is truncated for
+    # `error_collector.max_backtrace_frames`.
+    #
+    # The unfiltered backtrace is used instead if the proc returns nil or an
+    # empty Array, raises an error, or returns anything other than an Array of Strings.
+    #
+    # Use a lambda if the filter needs `return`. Ruby raises a LocalJumpError
+    # when a plain `proc` calls `return` after the method that created it has
+    # finished, so the filter fails and the unfiltered backtrace is used.
+    #
+    # Calling this again replaces the previous proc. A proc set here takes
+    # precedence over `error_collector.apply_backtrace_cleaner`. The error
+    # group callback still receives the unfiltered backtrace.
+    #
+    # @param filter [Proc, nil] the filter, or nil to remove the current one
+    #
+    # @example Apply the Rails backtrace cleaner
+    #   NewRelic::Agent.set_stack_trace_filter(->(frames) { Rails.backtrace_cleaner.clean(frames) })
+    #
+    # @example Drop frames from installed gems
+    #   NewRelic::Agent.set_stack_trace_filter(->(frames) { frames.reject { |frame| frame.include?('/gems/') } })
+    #
+    # @!scope class
+    # @api public
+    #
+    def set_stack_trace_filter(filter)
+      unless filter.nil? || filter.is_a?(Proc)
+        NewRelic::Agent.logger.error("#{self}.#{__method__}: expected an argument of type Proc or nil, " \
+                                     "got #{filter.class}")
+        return
+      end
+
+      record_api_supportability_metric(:set_stack_trace_filter)
+      @stack_trace_filter = filter
     end
 
     # @!endgroup
