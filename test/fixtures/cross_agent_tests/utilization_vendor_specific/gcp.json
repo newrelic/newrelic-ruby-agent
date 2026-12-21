@@ -2,7 +2,7 @@
   {
     "testname": "gcp api times out, no vendor hash or supportability metric reported",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": null,
           "machineType": null,
@@ -22,7 +22,7 @@
   {
     "testname": "machine type, id, zone, name are all happy",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -44,7 +44,7 @@
   {
     "testname": "machine type with invalid characters",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "<script>lol</script>",
@@ -64,7 +64,7 @@
   {
     "testname": "machine type too long",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
@@ -84,7 +84,7 @@
   {
     "testname": "id with invalid characters",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": "<script>lol</script>",
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -104,7 +104,7 @@
   {
     "testname": "id too long",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -124,7 +124,7 @@
   {
     "testname": "zone with invalid characters",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -144,7 +144,7 @@
   {
     "testname": "zone too long",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -164,7 +164,7 @@
   {
     "testname": "name with invalid characters",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -184,7 +184,7 @@
   {
     "testname": "name too long",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -204,7 +204,7 @@
   {
     "testname": "UTF-8 high codepoints",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -226,7 +226,7 @@
   {
     "testname": "comma with multibyte characters",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -246,7 +246,7 @@
   {
     "testname": "Exclamation point in response",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",
@@ -266,7 +266,7 @@
   {
     "testname": "Valid punctuation in response",
     "uri": {
-      "http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true": {
+      "http://169.254.169.254/computeMetadata/v1/instance/?recursive=true": {
         "response": {
           "id": 3161347020215157123,
           "machineType": "projects/492690098729/machineTypes/custom-1-1024",

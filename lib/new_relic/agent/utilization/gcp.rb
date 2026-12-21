@@ -9,7 +9,7 @@ module NewRelic
     module Utilization
       class GCP < Vendor
         vendor_name 'gcp'
-        endpoint 'http://metadata.google.internal/computeMetadata/v1/instance/?recursive=true'
+        endpoint 'http://169.254.169.254/computeMetadata/v1/instance/?recursive=true'
         headers 'Metadata-Flavor' => 'Google'
         keys %w[id machineType name zone]
         key_transforms :to_sym
