@@ -45,6 +45,7 @@ module NewRelic
           apply_aliases(config)
 
           super(config, true)
+          log_unknown_settings
         end
 
         def failed?
@@ -184,6 +185,19 @@ module NewRelic
               config[config_setting] = config[config_alias.to_s]
             end
           end
+        end
+
+        def log_unknown_settings
+          known_names = DEFAULTS.keys + DEFAULTS.values.flat_map { |setting| Array(setting[:aliases]) }
+
+          each do |key, value|
+            next if value.is_a?(Hash)
+            next if known_names.any? { |name| key == name || key.to_s.start_with?("#{name}.") }
+
+            ::NewRelic::Agent.logger.info("#{key} does not have a corresponding configuration setting.")
+          end
+        rescue StandardError => e
+          ::NewRelic::Agent.logger.debug("Unable to check the configuration file for unknown settings: #{e}")
         end
       end
     end

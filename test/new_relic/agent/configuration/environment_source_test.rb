@@ -177,6 +177,25 @@ module NewRelic::Agent::Configuration
       end
     end
 
+    def test_new_relic_metadata_environment_variables_are_not_stored_as_settings
+      with_environment('NEW_RELIC_METADATA_SERVICE_VERSION' => '1.2.3') do
+        @environment_source.set_values_from_new_relic_environment_variables
+
+        refute_includes @environment_source.keys, :metadata_service_version
+      end
+    end
+
+    def test_new_relic_metadata_environment_variables_are_not_logged_as_unknown_settings
+      logger = with_array_logger(:info) do
+        with_environment('NEW_RELIC_METADATA_SERVICE_VERSION' => '1.2.3') do
+          @environment_source.set_values_from_new_relic_environment_variables
+        end
+      end
+      log_output = logger.array.join
+
+      refute_includes log_output, 'NEW_RELIC_METADATA_SERVICE_VERSION'
+    end
+
     def assert_applied_string(env_var, config_var)
       value = 'test value'
       ENV[env_var] = value

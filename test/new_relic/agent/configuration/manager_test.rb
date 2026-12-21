@@ -159,14 +159,25 @@ module NewRelic::Agent::Configuration
 
     def test_to_collector_hash
       @manager.delete_all_configs_for_testing
-      @manager.add_config_for_testing(:eins => proc { self[:one] })
-      @manager.add_config_for_testing(:one => 1)
-      @manager.add_config_for_testing(:two => 2)
-      @manager.add_config_for_testing(:nested => {:madness => 'test'})
-      @manager.add_config_for_testing(:'nested.madness' => 'test')
+      @manager.add_config_for_testing(:event_report_period => proc { self[:data_report_period] })
+      @manager.add_config_for_testing(:data_report_period => 1)
+      @manager.add_config_for_testing(:timeout => 2)
+      @manager.add_config_for_testing(:'error_collector.ignore_messages' => {'ErrorTime' => ['badabingbadaboom']})
 
-      assert_equal({:eins => 1, :one => 1, :two => 2, :'nested.madness' => 'test'},
+      assert_equal({:event_report_period => 1,
+                    :data_report_period => 1,
+                    :timeout => 2,
+                    :'error_collector.ignore_messages.ErrorTime' => ['badabingbadaboom']},
         @manager.to_collector_hash)
+    end
+
+    def test_to_collector_hash_doesnt_include_unknown_settings
+      @manager.delete_all_configs_for_testing
+      @manager.add_config_for_testing(:data_report_period => 1)
+      @manager.add_config_for_testing(:timeout => 2)
+      @manager.add_config_for_testing(:fake_setting => 'fake')
+
+      assert_equal({:data_report_period => 1, :timeout => 2}, @manager.to_collector_hash)
     end
 
     # Necessary to keep the pruby marshaller happy
@@ -181,10 +192,10 @@ module NewRelic::Agent::Configuration
       @manager.delete_all_configs_for_testing
       @manager.add_config_for_testing(:proxy_user => 'user')
       @manager.add_config_for_testing(:proxy_pass => 'password')
-      @manager.add_config_for_testing(:one => 1)
-      @manager.add_config_for_testing(:two => 2)
+      @manager.add_config_for_testing(:data_report_period => 1)
+      @manager.add_config_for_testing(:timeout => 2)
 
-      assert_equal({:one => 1, :two => 2}, @manager.to_collector_hash)
+      assert_equal({:data_report_period => 1, :timeout => 2}, @manager.to_collector_hash)
     end
 
     def test_to_agent_settings_hash_omits_defaults
@@ -259,19 +270,23 @@ module NewRelic::Agent::Configuration
     end
 
     def test_config_masks
-      NewRelic::Agent::Configuration::MASK_DEFAULTS[:boo] = proc { true }
+      NewRelic::Agent::Configuration::MASK_DEFAULTS[:timeout] = proc { true }
 
-      @manager.add_config_for_testing(:boo => 1)
+      @manager.add_config_for_testing(:timeout => 1)
 
-      refute @manager.to_collector_hash.has_key?(:boo)
+      refute @manager.to_collector_hash.has_key?(:timeout)
+    ensure
+      NewRelic::Agent::Configuration::MASK_DEFAULTS.delete(:timeout)
     end
 
     def test_config_masks_conditionally
-      NewRelic::Agent::Configuration::MASK_DEFAULTS[:boo] = proc { false }
+      NewRelic::Agent::Configuration::MASK_DEFAULTS[:timeout] = proc { false }
 
-      @manager.add_config_for_testing(:boo => 1)
+      @manager.add_config_for_testing(:timeout => 1)
 
-      assert @manager.to_collector_hash.has_key?(:boo)
+      assert @manager.to_collector_hash.has_key?(:timeout)
+    ensure
+      NewRelic::Agent::Configuration::MASK_DEFAULTS.delete(:timeout)
     end
 
     def test_config_masks_thread_profiler
@@ -437,12 +452,22 @@ module NewRelic::Agent::Configuration
 
     def test_should_log_when_applying
       log = with_array_logger(:debug) do
-        @manager.add_config_for_testing(:test => 'asdf')
+        @manager.add_config_for_testing(:app_name => 'asdf')
       end
 
       log_lines = log.array
 
       assert_match(/DEBUG.*asdf/, log_lines[0])
+    end
+
+    def test_should_not_log_unknown_settings
+      log = with_array_logger(:debug) do
+        @manager.add_config_for_testing(:app_name => 'my app', :fake_setting => 'fake')
+      end.array.join('')
+
+      assert_includes(log, 'my app')
+      refute_includes(log, 'fake_setting')
+      refute_includes(log, 'fake')
     end
 
     def test_should_log_when_removing
