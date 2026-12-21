@@ -159,11 +159,13 @@ jobs:
   multiverse_elasticsearch:
     needs: run_rubocop
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     services:
       elasticsearch7:
         image: elasticsearch:7.16.2
         env:
           discovery.type: single-node
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
         ports:
           - 9200:9200
         options: >-
@@ -176,6 +178,7 @@ jobs:
         env:
           discovery.type: single-node
           xpack.security.enabled: false
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
         ports:
           - 9252:9200
         options: >-

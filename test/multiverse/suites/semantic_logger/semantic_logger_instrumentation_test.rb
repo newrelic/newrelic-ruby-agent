@@ -144,6 +144,7 @@ class SemanticLoggerInstrumentationTest < Minitest::Test
     with_config(:'application_logging.local_decorating.enabled' => false) do
       in_transaction do
         @logger.info('Do not decorate me!')
+        SemanticLogger.flush
       end
     end
     log_output = @written.string
