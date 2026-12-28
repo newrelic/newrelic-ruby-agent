@@ -19,7 +19,7 @@ jobs:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag v7.0.1
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # tag v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # tag v1.353.0
         with:
           ruby-version: 4.0.10
       - run: bundle install
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -57,7 +57,7 @@ jobs:
       fail-fast: false
       matrix:
         multiverse: [agent, ai, background, background_2, frameworks, httpclients, httpclients_2, hybrid_agent, rails, rest]
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -142,7 +142,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -189,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -229,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -270,7 +270,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.6.10, 2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
@@ -291,7 +291,7 @@ jobs:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # tag v7.0.1
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # tag v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # tag v1.353.0
         with:
           ruby-version: 4.0.10
       - run: gem install httparty
@@ -309,7 +309,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: [2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0-preview2]
+        ruby-version: [2.7.8, 3.0.7, 3.1.7, 3.2.11, 3.3.14, 3.4.13, 4.0.10, 4.1.0]
     steps:
       - name: Configure git
         run: 'git config --global init.defaultBranch main'

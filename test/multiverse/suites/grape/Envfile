@@ -28,11 +28,17 @@ def rack_version(grape_version)
   ", '~> 3.0.11'" if grape_version || RUBY_VERSION.start_with?('2.')
 end
 
+# Grape v4.2.4+ calls ObjectSpace::WeakMap#to_a, which JRuby lacks because its
+# WeakMap doesn't include Enumerable the way CRuby's does.
+def jruby_grape_cap
+  ", '< 4.2.4'" if RUBY_PLATFORM == 'java'
+end
+
 def gem_list(grape_version = nil)
   <<~RB
     gem 'rack'#{rack_version(grape_version)}
     gem 'rack-test', '>= 0.8.0'
-    gem 'grape'#{grape_version}
+    gem 'grape'#{grape_version || jruby_grape_cap}
 
     gem 'activesupport'#{activesupport_version(grape_version)}
   RB
