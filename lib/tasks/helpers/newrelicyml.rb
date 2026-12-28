@@ -203,9 +203,9 @@ module NewRelicYML
     agent_string + SECURITY_BEGIN + security_string + SECURITY_END + "\n"
   end
 
-  # :nocov:
+  # simplecov:disable
   def self.write_file(defaults = DEFAULTS)
     File.write('newrelic.yml', HEADER + build_string(defaults) + FOOTER)
   end
-  # :nocov:
+  # simplecov:enable
 end
