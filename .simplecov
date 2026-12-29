@@ -8,9 +8,14 @@ if ENV['CI']
   SimpleCov.coverage_dir("coverage_#{random}")
 end
 
-SimpleCov.start do
+SimpleCov.configure do
   # enable_coverage(:branch)
   SimpleCov.root(File.join(File.dirname(__FILE__), '/lib'))
-  track_files('**/*.rb')
+  # SimpleCov versions older than 1.0 don't support `cover`
+  if SimpleCov.respond_to?(:cover)
+    cover('**/*.rb')
+  else
+    track_files('**/*.rb')
+  end
   formatter(SimpleCov::Formatter::SimpleFormatter) if ENV['CI']
 end

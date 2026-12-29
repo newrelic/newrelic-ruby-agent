@@ -3,6 +3,8 @@
 # frozen_string_literal: true
 
 require 'simplecov'
+SimpleCov.start
+
 require 'socket'
 require_relative 'options'
 

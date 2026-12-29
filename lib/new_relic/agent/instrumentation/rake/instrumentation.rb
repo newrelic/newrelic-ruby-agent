@@ -162,9 +162,9 @@ module NewRelic
             # No code coverage, as the strategy for mocking Kernel.exit prevents
             # the at_exit block from being executed, and not mocking results in
             # an early unwanted exit of MiniTest.
-            # :nocov:
+            # simplecov:disable
             NewRelic::Agent.shutdown
-            # :nocov:
+            # simplecov:enable
           end
 
           @installed_at_exit = true
