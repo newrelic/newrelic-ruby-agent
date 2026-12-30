@@ -262,6 +262,63 @@ class NewRelic::Agent::PipeChannelManagerTest < Minitest::Test
       assert_pipe_finished(673)
     end
 
+    def test_forked_child_is_not_started_until_it_calls_start
+      listener = NewRelic::Agent::PipeChannelManager.listener
+      listener.start
+
+      pid = Process.fork do
+        refute_predicate listener, :started?
+
+        listener.start
+
+        assert_predicate listener, :started?
+        assert_predicate listener.thread, :alive?
+
+        # Without exit!, the child would run Minitest's exit hook, which makes it exit with 1.
+        exit!(0)
+      end
+
+      assert exited_within?(pid, 10), 'Forked child hung'
+      assert_predicate Process.last_status, :success?, 'A check inside the forked child failed (see its output above)'
+    end
+
+    def test_forked_child_keeps_reporting_to_its_parent_after_starting_its_own_listener
+      metric = 'Custom/test/forked_child'
+      listener = start_listener_with_pipe(675)
+
+      run_child(675) do
+        # Connect to the parent before start, like a Resque job does.
+        # start drops the parent's pipes from the child's list, so connecting after it would find no pipe.
+        service = NewRelic::Agent::PipeService.new(675)
+        listener.start
+
+        engine = NewRelic::Agent::StatsEngine.new
+        engine.tl_record_unscoped_metrics(metric, 2.0)
+        service.metric_data(engine.harvest!)
+      end
+
+      assert_metrics_recorded(metric => {:total_call_time => 2.0})
+    end
+
+    def test_forked_child_keeps_only_its_own_pipes_when_it_starts_listening
+      listener = start_listener_with_pipe(676)
+      parents_wake_pipe = listener.wake
+
+      pid = Process.fork do
+        # Register before start, so this pipe is already there when start drops the parent's pipe.
+        listener.register_pipe(677)
+        listener.start
+
+        assert_equal [677], listener.pipes.keys
+        refute_same parents_wake_pipe, listener.wake, 'Child is still using the wake pipe it copied from its parent'
+
+        exit!(0)
+      end
+
+      assert exited_within?(pid, 10), 'Forked child hung'
+      assert_predicate Process.last_status, :success?, 'A check inside the forked child failed (see its output above)'
+    end
+
     def exited_within?(pid, seconds)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
       until Process.waitpid(pid, Process::WNOHANG)

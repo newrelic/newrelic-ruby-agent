@@ -30,6 +30,10 @@
 
   Environment variables take precedence over configuration sent by New Relic's server, but some settings, such as those used by the adaptive sampler and error filter, could still use the server's value. The agent now uses the environment variable's value. Event harvest limits, such as `transaction_events.max_samples_stored`, are unchanged and intentionally continue to use the limits sent by the server. Thank you to [@zmalone](https://github.com/zmalone) for this contribution. [PR#3753](https://github.com/newrelic/newrelic-ruby-agent/pull/3753)
 
+- **Bugfix: `Parallel` no longer hangs inside forked processes**
+
+  `Parallel` calls with `in_processes:` could hang inside a forked process, such as a Resque job, whose parent was already collecting data from its own child processes. The forked process now starts its own listener for its workers' data. Thank you to [@mynameisdaniel](https://github.com/mynameisdaniel) for reporting this bug. [Issue#3777](https://github.com/newrelic/newrelic-ruby-agent/issues/3777)
+
 ## v10.10.0
 
 - **Feature: Add `disable_view_partial_instrumentation` configuration option**

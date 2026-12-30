@@ -139,8 +139,10 @@ module NewRelic
 
         def initialize
           @started = nil
+          @owner_pid = $$
           @pipes = {}
           @pipes_lock = Mutex.new
+          @start_lock = Mutex.new
 
           @timeout = 360
           @select_timeout = 60
@@ -159,9 +161,14 @@ module NewRelic
         end
 
         def start
-          return if @started == true
+          @start_lock.synchronize do
+            return if started?
 
-          @started = true
+            reset_inherited_state if inherited_from_parent?
+            @started = true
+            @owner_pid = $$
+          end
+
           @thread = NewRelic::Agent::Threading::AgentThread.create('Pipe Channel Manager') do
             now = nil
             loop do
@@ -207,7 +214,7 @@ module NewRelic
         end
 
         def stop
-          return unless @started == true
+          return unless started?
 
           stop_listener_thread
           close_all_pipes
@@ -229,11 +236,26 @@ module NewRelic
           @wake ||= Pipe.new
         end
 
+        # In a forked child, @started can be true (copied from the parent) with no listener running, so it isn't really started.
         def started?
-          @started
+          @started && !inherited_from_parent?
         end
 
         protected
+
+        def inherited_from_parent?
+          @owner_pid != $$
+        end
+
+        def reset_inherited_state
+          @wake = nil
+
+          # In a forked child, @pipes also has the parent's pipes (copied from the parent).
+          # Reading them would take data meant for the parent, so keep only the pipes the child made.
+          @pipes_lock.synchronize do
+            @pipes.keep_if { |_id, pipe| pipe.parent_pid == $$ }
+          end
+        end
 
         def merge_data_from_pipe(pipe_handle)
           pipe = find_pipe_for_handle(pipe_handle)
