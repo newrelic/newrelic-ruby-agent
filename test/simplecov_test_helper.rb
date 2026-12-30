@@ -8,7 +8,7 @@
 SIMPLECOV_MIN_RUBY_VERSION = '2.7.0'
 
 begin
-  if RUBY_VERSION >= SIMPLECOV_MIN_RUBY_VERSION && ENV['VERBOSE_TEST_OUTPUT']
+  if RUBY_VERSION >= SIMPLECOV_MIN_RUBY_VERSION && RUBY_ENGINE != 'jruby' && ENV['VERBOSE_TEST_OUTPUT']
     require 'simplecov'
     SimpleCov.start
   end
