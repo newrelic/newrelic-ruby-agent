@@ -32,7 +32,7 @@
 
 - **Bugfix: `Parallel` no longer hangs inside forked processes**
 
-  `Parallel` calls with `in_processes:` could hang inside a forked process, such as a Resque job, whose parent was already collecting data from its own child processes. The forked process now starts its own listener for its workers' data. Thank you to [@mynameisdaniel](https://github.com/mynameisdaniel) for reporting this bug. [Issue#3777](https://github.com/newrelic/newrelic-ruby-agent/issues/3777)
+  `Parallel` calls with `in_processes:` could hang inside a forked process, such as a Resque job, whose parent was already collecting data from its own child processes. The forked process now starts its own listener for its workers' data. Thank you to [@mynameisdaniel](https://github.com/mynameisdaniel) for reporting this bug. [Issue#3777](https://github.com/newrelic/newrelic-ruby-agent/issues/3777) [PR#3780](https://github.com/newrelic/newrelic-ruby-agent/pull/3780)
 
 ## v10.10.0
 

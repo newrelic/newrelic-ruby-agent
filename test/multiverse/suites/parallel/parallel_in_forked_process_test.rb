@@ -14,14 +14,15 @@ if NewRelic::LanguageSupport.can_fork?
       super
     end
 
-    def test_parallel_does_not_hang_in_a_process_forked_from_a_listening_parent
+    def test_parallel_workers_report_to_a_process_forked_from_a_listening_parent
       NewRelic::Agent::PipeChannelManager.listener.start
 
       job_pid = Process.fork do
         Parallel.each([1, 2], in_processes: 2) do
-          # About 75 KB, more than a pipe can hold (64 KB), so the worker hangs unless something reads its pipe.
-          1000.times { |n| NewRelic::Agent.record_metric("Custom/ForkedJob/Metric#{n}", n) }
+          NewRelic::Agent.record_metric('Custom/ForkedJob/Metric', 1)
         end
+
+        assert_metrics_recorded('Custom/ForkedJob/Metric' => {call_count: 2})
         exit!(0)
       end
 
@@ -30,7 +31,7 @@ if NewRelic::LanguageSupport.can_fork?
       Process.kill('KILL', job_pid) unless finished
 
       assert finished, 'Parallel hung inside a process forked from a listening parent'
-      assert_predicate job.value, :success?, 'The forked job exited with an error'
+      assert_predicate job.value, :success?, 'A check inside the forked job failed (see its output above)'
     end
   end
 end
