@@ -108,5 +108,15 @@ module NewRelic::Agent::Configuration
 
       refute source[:'profiling.enabled']
     end
+
+    def test_forces_tls_instrumentation_disabled
+      local_settings = {
+        :'tls_instrumentation.enabled' => true
+      }
+
+      source = HighSecuritySource.new(local_settings)
+
+      refute source[:'tls_instrumentation.enabled']
+    end
   end
 end
